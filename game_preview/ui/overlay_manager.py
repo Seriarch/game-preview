@@ -1,11 +1,11 @@
-# bitcraft_preview/ui/overlay_manager.py
+# game_preview/ui/overlay_manager.py
 from PySide6.QtWidgets import QWidget, QApplication
 from PySide6.QtCore import QTimer
 import ctypes
 import psutil
-from bitcraft_preview.win32.window_discovery import enumerate_windows
-from bitcraft_preview.ui.tile import LivePreviewTile
-from bitcraft_preview.config import (
+from game_preview.win32.window_discovery import enumerate_windows
+from game_preview.ui.tile import LivePreviewTile
+from game_preview.config import (
     get_game_process_name,
     REFRESH_INTERVAL_MS,
     get_current_mode,
@@ -17,13 +17,13 @@ from bitcraft_preview.config import (
     get_switch_window_enabled,
     get_switch_window_hotkey,
 )
-from bitcraft_preview.native.state_manager import NativeModeStateManager
-from bitcraft_preview.win32.title_parse import display_label
-from bitcraft_preview.win32.activation import activate_window
-from bitcraft_preview.win32.hotkey_monitor import GlobalHotkeyMonitor
+from game_preview.native.state_manager import NativeModeStateManager
+from game_preview.win32.title_parse import display_label
+from game_preview.win32.activation import activate_window
+from game_preview.win32.hotkey_monitor import GlobalHotkeyMonitor
 import logging
 
-logger = logging.getLogger("bitcraft_preview")
+logger = logging.getLogger("game_preview")
 user32 = ctypes.windll.user32
 HOTKEY_POLL_INTERVAL_MS = 25
 

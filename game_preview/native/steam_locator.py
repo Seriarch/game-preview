@@ -5,10 +5,7 @@ import re
 import winreg
 from dataclasses import dataclass
 
-from bitcraft_preview.game_profile import BUILTIN_PROFILES, DEFAULT_PROFILE_KEY, GameProfile, profile_from_dict
-
-
-BITCRAFT_APP_ID = BUILTIN_PROFILES["bitcraft"]["steam_app_id"]
+from game_preview.game_profile import GameProfile
 
 
 class SteamLocatorError(RuntimeError):
@@ -20,11 +17,6 @@ class SteamInstallInfo:
     steam_root: str
     library_path: str
     game_path: str
-
-    @property
-    def bitcraft_path(self) -> str:
-        # Backward-compatible alias from upstream.
-        return self.game_path
 
 
 def get_primary_steam_path() -> str:
@@ -151,9 +143,3 @@ def find_game_install(steam_root: str, profile: GameProfile) -> SteamInstallInfo
 
     raise SteamLocatorError(f"{profile.name} app id {app_id} was not found in any Steam library.")
 
-
-def find_bitcraft_install(steam_root: str, app_id: str = BITCRAFT_APP_ID) -> SteamInstallInfo:
-    """Backward-compatible wrapper that looks for BitCraft."""
-    data = dict(BUILTIN_PROFILES[DEFAULT_PROFILE_KEY])
-    data["steam_app_id"] = app_id
-    return find_game_install(steam_root, profile_from_dict(DEFAULT_PROFILE_KEY, data))

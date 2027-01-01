@@ -44,7 +44,7 @@ def enum_windows_proc(hwnd, lParam):
             
             try:
                 proc = psutil.Process(pid.value)
-                if proc.name().lower() == "notepad.exe" or "notepad" in title.lower() or proc.name().lower() == "bitcraft.exe":
+                if proc.name().lower() == "notepad.exe" or "notepad" in title.lower():
                     found_windows.append((hwnd, pid.value, proc.name(), title))
             except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
                 pass
@@ -57,7 +57,7 @@ for i, window in enumerate(found_windows):
     print(f"[{i}] HWND: {window[0]}, PID: {window[1]}, EXE: {window[2]}, TITLE: {window[3]}")
 
 if not found_windows:
-    print("Could not find any suitable process (Looking for BitCraft.exe or notepad.exe as test fallback).")
+    print("Could not find any suitable process (Looking for notepad.exe as a test window).")
     sys.exit()
 
 target_window = found_windows[0]

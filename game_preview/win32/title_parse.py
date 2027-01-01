@@ -2,7 +2,7 @@ import re
 import psutil
 import logging
 
-logger = logging.getLogger("bitcraft_preview")
+logger = logging.getLogger("game_preview")
 
 # Sandboxie Plus decorates titles as `[#] [SandboxName] <Game Title> [#]`.
 # Match only the decoration so it works for any game's window title.
@@ -32,7 +32,7 @@ def _get_native_instance_label(pid: int) -> str | None:
             return None
         
         # Lazy import to avoid circular dependencies
-        from bitcraft_preview.config import load_config
+        from game_preview.config import load_config
         
         cfg = load_config()
         native_cfg = cfg.get("native_mode", {})

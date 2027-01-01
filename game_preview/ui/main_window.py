@@ -2,19 +2,19 @@ from PySide6.QtWidgets import QMainWindow, QGridLayout, QWidget, QLabel
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QIcon
 
-from bitcraft_preview.game_profile import get_active_profile
-from bitcraft_preview.win32.window_discovery import enumerate_windows
-from bitcraft_preview.ui.tile import LivePreviewTile
-from bitcraft_preview.config import REFRESH_INTERVAL_MS
-from bitcraft_preview.win32.title_parse import display_label
+from game_preview.game_profile import get_active_profile
+from game_preview.win32.window_discovery import enumerate_windows
+from game_preview.ui.tile import LivePreviewTile
+from game_preview.config import REFRESH_INTERVAL_MS
+from game_preview.win32.title_parse import display_label
 
 import logging
-logger = logging.getLogger("bitcraft_preview")
+logger = logging.getLogger("game_preview")
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("BitCraft Preview")
+        self.setWindowTitle("Game Preview")
         self.resize(800, 600)
         self.tiles = {} # mapping of hwnd to LivePreviewTile
         self.init_ui()
@@ -31,7 +31,9 @@ class MainWindow(QMainWindow):
         self.grid_layout.setContentsMargins(10, 10, 10, 10)
         self.grid_layout.setSpacing(10)
         
-        self.empty_label = QLabel(f"No {get_active_profile().name} clients found", self)
+        profile = get_active_profile()
+        empty_text = f"No {profile.name} clients found" if profile else "No game selected. Add one in Settings > Game."
+        self.empty_label = QLabel(empty_text, self)
         self.empty_label.setAlignment(Qt.AlignCenter)
         self.grid_layout.addWidget(self.empty_label, 0, 0)
 

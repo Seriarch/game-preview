@@ -10,15 +10,12 @@ from typing import List
 
 import psutil
 
-from bitcraft_preview.game_profile import GameProfile, get_active_profile
+from game_preview.game_profile import GameProfile, GameProfileError, get_active_profile, require_active_profile, watched_process_names
 
 from .process_launcher import ProcessLaunchError, ProcessLauncher
 from .state_manager import NativeInstance, NativeModeStateManager
 
 logger = logging.getLogger(__name__)
-
-# Kept for backward compatibility; the launched game now comes from the active game profile.
-APP_ID_BITCRAFT = 3454650
 
 ERROR_ACCOUNT_RESTRICTION = 1327
 
@@ -29,7 +26,7 @@ def _wait_for_profile_unloaded(sid: str, timeout: float = 15.0) -> None:
     Windows keeps ``HKEY_USERS\\<sid>`` open while a profile is loaded.
     Polling for that key to disappear guarantees that ``CreateProcessWithLogonW``
     will not race profile teardown and create a suffixed fallback folder such as
-    ``bitcraft1.PCName`` or ``bitcraft1.PCName.000``.
+    ``multibox1.PCName`` or ``multibox1.PCName.000``.
 
     Falls back to a 2-second sleep when no SID is stored.
     """
@@ -81,8 +78,16 @@ class NativeProcessController:
         self._profile = profile
 
     @property
-    def profile(self) -> GameProfile:
+    def profile(self) -> GameProfile | None:
         return self._profile or get_active_profile()
+
+    def _require_profile(self) -> GameProfile:
+        if self._profile is not None:
+            return self._profile
+        try:
+            return require_active_profile()
+        except GameProfileError as e:
+            raise NativeProcessControlError(str(e)) from e
 
     def _resolve_instance(self, instance_ref: str) -> NativeInstance:
         instance = self._state.get_instance(instance_ref)
@@ -109,7 +114,7 @@ class NativeProcessController:
     def is_instance_running(self, instance_ref: str) -> bool:
         instance = self._resolve_instance(instance_ref)
         target_user = instance.local_username.strip().lower()
-        names = self.profile.watched_process_names
+        names = watched_process_names(self.profile)
 
         for proc in psutil.process_iter(["name", "username"]):
             try:
@@ -133,7 +138,7 @@ class NativeProcessController:
         """
         instance = self._resolve_instance(instance_ref)
         target_user = instance.local_username.strip().lower()
-        target_names = self.profile.watched_process_names
+        target_names = watched_process_names(self.profile)
         
         # Find all matching processes
         processes_to_kill: List[psutil.Process] = []
@@ -189,7 +194,7 @@ class NativeProcessController:
             return 0
         
         target_users = {inst.local_username.strip().lower() for inst in instances}
-        target_names = self.profile.watched_process_names
+        target_names = watched_process_names(self.profile)
         
         # Find all matching processes across all native instance users
         processes_to_kill: List[psutil.Process] = []
@@ -278,7 +283,7 @@ class NativeProcessController:
             self.force_kill_instance_processes(instance.instance_id, timeout=10.0)
             # Wait for Windows to fully unload the user profile before relaunching.
             # Without this, CreateProcessWithLogonW races profile teardown and causes
-            # Windows to create a suffixed fallback folder (e.g. bitcraft1.PCName).
+            # Windows to create a suffixed fallback folder (e.g. multibox1.PCName).
             _wait_for_profile_unloaded(instance.local_user_sid, timeout=15.0)
 
         override = self._master_override_name(instance.instance_id)
@@ -302,7 +307,7 @@ class NativeProcessController:
             except ProcessLaunchError as e:
                 raise self._friendly_launch_error(instance, e) from e
         else:
-            args = f"-master_ipc_name_override {override} -silent {self.profile.applaunch_args()}"
+            args = f"-master_ipc_name_override {override} -silent {self._require_profile().applaunch_args()}"
             try:
                 steam_pid = self._launcher.launch_silent(
                     username=instance.local_username,

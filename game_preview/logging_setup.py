@@ -5,7 +5,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from bitcraft_preview.config import DEBUG, LOG_DIR_NAME, LOG_FILE_NAME
+from game_preview.config import DEBUG, LOG_DIR_NAME, LOG_FILE_NAME
 
 _KEEP_SESSION_LOGS = 5
 _LATEST_LOG_NAME = "latest.log"
@@ -113,7 +113,7 @@ def init_logging():
     global _LOGGING_CONFIGURED
 
     if _LOGGING_CONFIGURED:
-        return logging.getLogger("bitcraft_preview")
+        return logging.getLogger("game_preview")
 
     log_dir = _resolve_log_dir()
     log_dir.mkdir(parents=True, exist_ok=True)
@@ -133,7 +133,7 @@ def init_logging():
 
     _prune_old_session_logs(log_dir, keep=_KEEP_SESSION_LOGS)
 
-    logger = logging.getLogger("bitcraft_preview")
+    logger = logging.getLogger("game_preview")
     if archived_log is not None:
         logger.info("Archived previous session log to: %s", archived_log)
     logger.info("Latest log file: %s", latest_log_path)

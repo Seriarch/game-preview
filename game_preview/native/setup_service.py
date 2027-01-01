@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from .local_user_manager import LocalUserManager
 from .state_manager import NativeModeStateManager, ReconcileSummary
-from bitcraft_preview.game_profile import GameProfile, get_active_profile
+from game_preview.game_profile import NO_GAME_MESSAGE, GameProfile, get_active_profile
 
 from .steam_locator import find_game_install, get_primary_steam_path
 
@@ -141,7 +141,7 @@ class NativeSetupService:
         if not is_admin():
             raise NativeSetupError(
                 "Native Mode setup requires Administrator privileges. "
-                "Please run BitCraftPreview.exe as Administrator."
+                "Please run GamePreview.exe as Administrator."
             )
 
         cfg = self._state.load_config()
@@ -151,11 +151,13 @@ class NativeSetupService:
         if configured_count <= 0:
             raise NativeSetupError("max_instances must be a positive integer")
 
-        base_root = os.path.normpath(str(native_cfg.get("steam_instance_root", r"C:\BitcraftPreview\SteamInstances")))
+        base_root = os.path.normpath(str(native_cfg.get("steam_instance_root", r"C:\GamePreview\SteamInstances")))
         os.makedirs(base_root, exist_ok=True)
 
         user_prefix = str(native_cfg.get("local_user_prefix", "multibox") or "multibox")
         profile = self._profile or get_active_profile()
+        if profile is None:
+            raise NativeSetupError(NO_GAME_MESSAGE)
 
         steam_root = get_primary_steam_path()
         install = find_game_install(steam_root, profile)
@@ -180,8 +182,8 @@ class NativeSetupService:
             if existing is None:
                 existing = self._state.get_instance_by_username(username)
             elif existing.local_username:
-                # Keep the Windows account an instance already uses (e.g. bitcraft1 from an
-                # upstream install) instead of creating a new one when the prefix changes.
+                # Keep the Windows account an instance already uses (e.g. one made with an
+                # older prefix) instead of creating a new one when the prefix changes.
                 username = existing.local_username
 
             known_password = ""
@@ -249,7 +251,7 @@ class NativeSetupService:
         if not is_admin():
             raise NativeSetupError(
                 "Native Mode repair requires Administrator privileges. "
-                "Please run BitCraftPreview.exe as Administrator."
+                "Please run GamePreview.exe as Administrator."
             )
 
         instances = [instance for instance in self._state.list_instances() if instance.managed_by_app and instance.local_username]
@@ -285,12 +287,12 @@ class NativeSetupService:
         if not is_admin():
             raise NativeSetupError(
                 "Native Mode cleanup requires Administrator privileges. "
-                "Please run BitCraftPreview.exe as Administrator."
+                "Please run GamePreview.exe as Administrator."
             )
 
         cfg = self._state.load_config()
         native_cfg = cfg.get("native_mode", {})
-        base_root = os.path.normpath(str(native_cfg.get("steam_instance_root", r"C:\BitcraftPreview\SteamInstances")))
+        base_root = os.path.normpath(str(native_cfg.get("steam_instance_root", r"C:\GamePreview\SteamInstances")))
 
         # Kill all Steam processes for managed users before cleanup to avoid locked files.
         summary = CleanupSummary()

@@ -4,7 +4,7 @@ from dataclasses import dataclass, asdict, field
 from datetime import datetime, timezone
 from typing import Any
 
-from bitcraft_preview import config
+from game_preview import config
 
 from .dpapi import protect_text, unprotect_text
 
@@ -63,7 +63,7 @@ class NativeModeStateManager:
         native.setdefault("setup_completed", False)
         native.setdefault("setup_date", "")
         native.setdefault("max_instances", 8)
-        native.setdefault("steam_instance_root", r"C:\BitcraftPreview\SteamInstances")
+        native.setdefault("steam_instance_root", r"C:\GamePreview\SteamInstances")
         native.setdefault("steam_root_policy", "central_root")
         native.setdefault("instances", [])
         native.setdefault("last_reconcile", asdict(ReconcileSummary()))

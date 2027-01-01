@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QPoint, Qt
 
-from bitcraft_preview.ui.tile import LivePreviewTile
+from game_preview.ui.tile import LivePreviewTile
 
 
 class _FakePointValue:
@@ -74,10 +74,10 @@ class LivePreviewTileDragLockTests(unittest.TestCase):
         release_event = _FakeMouseEvent(QPoint(170, 190))
 
         with (
-            patch("bitcraft_preview.ui.tile.get_lock_overlay_tiles", return_value=True),
-            patch("bitcraft_preview.ui.tile.get_hover_zoom_enabled", return_value=False),
-            patch("bitcraft_preview.ui.tile.QWidget.mouseMoveEvent", return_value=None),
-            patch("bitcraft_preview.ui.tile.activate_window") as activate_window,
+            patch("game_preview.ui.tile.get_lock_overlay_tiles", return_value=True),
+            patch("game_preview.ui.tile.get_hover_zoom_enabled", return_value=False),
+            patch("game_preview.ui.tile.QWidget.mouseMoveEvent", return_value=None),
+            patch("game_preview.ui.tile.activate_window") as activate_window,
         ):
             tile.mousePressEvent(press_event)
             tile.mouseMoveEvent(move_event)
@@ -97,9 +97,9 @@ class LivePreviewTileDragLockTests(unittest.TestCase):
         release_event = _FakeMouseEvent(QPoint(170, 190))
 
         with (
-            patch("bitcraft_preview.ui.tile.get_lock_overlay_tiles", return_value=False),
-            patch("bitcraft_preview.ui.tile.get_hover_zoom_enabled", return_value=False),
-            patch("bitcraft_preview.ui.tile.activate_window") as activate_window,
+            patch("game_preview.ui.tile.get_lock_overlay_tiles", return_value=False),
+            patch("game_preview.ui.tile.get_hover_zoom_enabled", return_value=False),
+            patch("game_preview.ui.tile.activate_window") as activate_window,
         ):
             tile.mousePressEvent(press_event)
             tile.mouseMoveEvent(move_event)
@@ -118,9 +118,9 @@ class LivePreviewTileDragLockTests(unittest.TestCase):
         release_event = _FakeMouseEvent(QPoint(122, 142))
 
         with (
-            patch("bitcraft_preview.ui.tile.get_lock_overlay_tiles", return_value=True),
-            patch("bitcraft_preview.ui.tile.get_hover_zoom_enabled", return_value=False),
-            patch("bitcraft_preview.ui.tile.activate_window") as activate_window,
+            patch("game_preview.ui.tile.get_lock_overlay_tiles", return_value=True),
+            patch("game_preview.ui.tile.get_hover_zoom_enabled", return_value=False),
+            patch("game_preview.ui.tile.activate_window") as activate_window,
         ):
             tile.mousePressEvent(press_event)
             tile.mouseReleaseEvent(release_event)

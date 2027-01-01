@@ -2,7 +2,7 @@ import ctypes
 import logging
 
 
-logger = logging.getLogger("bitcraft_preview")
+logger = logging.getLogger("game_preview")
 user32 = ctypes.windll.user32
 
 

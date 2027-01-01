@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import patch
 
-from bitcraft_preview.native import process_launcher
-from bitcraft_preview.native.process_launcher import ProcessLaunchError, ProcessLauncher
+from game_preview.native import process_launcher
+from game_preview.native.process_launcher import ProcessLaunchError, ProcessLauncher
 
 
 class _FakeAdvapiOk:
@@ -40,9 +40,9 @@ class ProcessLauncherTests(unittest.TestCase):
 
         with patch.object(process_launcher, "advapi32", fake_advapi), patch.object(process_launcher, "kernel32", fake_kernel):
             pid = launcher.launch_silent(
-                username="bitcraft1",
+                username="multibox1",
                 password="pw",
-                exe_path=r"C:\BitcraftPreview\SteamInstances\Steam1\steam.exe",
+                exe_path=r"C:\GamePreview\SteamInstances\Steam1\steam.exe",
                 args="-silent",
             )
 
@@ -58,13 +58,13 @@ class ProcessLauncherTests(unittest.TestCase):
         with patch.object(process_launcher, "advapi32", fake_advapi), patch.object(process_launcher, "kernel32", fake_kernel):
             with self.assertRaises(ProcessLaunchError):
                 launcher.launch_foreground(
-                    username="bitcraft1",
+                    username="multibox1",
                     password="badpw",
-                    exe_path=r"C:\BitcraftPreview\SteamInstances\Steam1\steam.exe",
+                    exe_path=r"C:\GamePreview\SteamInstances\Steam1\steam.exe",
                     args="",
                 )
 
-    def test_taskkill_for_user_targets_steam_and_bitcraft_only(self) -> None:
+    def test_taskkill_for_user_targets_steam_and_game_only(self) -> None:
         launcher = ProcessLauncher()
 
         captured = {}
@@ -74,12 +74,12 @@ class ProcessLauncherTests(unittest.TestCase):
             return 1
 
         with patch.object(launcher, "_create_process", side_effect=_fake_create_process):
-            launcher.taskkill_for_user(username="bitcraft1", password="pw")
+            launcher.taskkill_for_user(username="multibox1", password="pw", game_process_name="Game.exe")
 
         command_line = captured["command_line"]
-        self.assertIn('USERNAME eq bitcraft1', command_line)
+        self.assertIn('USERNAME eq multibox1', command_line)
         self.assertIn('/IM steam.exe', command_line)
-        self.assertIn('/IM BitCraft.exe', command_line)
+        self.assertIn('/IM Game.exe', command_line)
         self.assertIn('/T', command_line)
 
 
@@ -95,7 +95,23 @@ class ProcessLauncherTests(unittest.TestCase):
             launcher.taskkill_for_user(username="multibox1", password="pw", game_process_name="OtherGame.exe")
 
         self.assertIn("/IM OtherGame.exe", captured["command_line"])
-        self.assertNotIn("BitCraft.exe", captured["command_line"])
+        self.assertNotIn("/IM Game.exe", captured["command_line"])
+
+
+    def test_taskkill_without_a_game_only_targets_steam(self) -> None:
+        launcher = ProcessLauncher()
+        captured = {}
+
+        def _fake_create_process(**kwargs):
+            captured.update(kwargs)
+            return 1
+
+        with patch.object(launcher, "_create_process", side_effect=_fake_create_process), patch(
+            "game_preview.game_profile.get_active_profile", return_value=None
+        ):
+            launcher.taskkill_for_user(username="multibox1", password="pw")
+
+        self.assertTrue(captured["command_line"].endswith("/IM steam.exe"))
 
 
 if __name__ == "__main__":

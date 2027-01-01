@@ -3,7 +3,7 @@ from unittest.mock import call, patch
 
 from PySide6.QtCore import QPoint
 
-from bitcraft_preview.ui.tile import LivePreviewTile
+from game_preview.ui.tile import LivePreviewTile
 
 
 class _FakeLabel:
@@ -57,8 +57,8 @@ class LivePreviewTileInlineLabelTests(unittest.TestCase):
         tile = self._tile(visible=True, label_visible=False)
 
         with (
-            patch("bitcraft_preview.ui.tile.INLINE_LABEL", True),
-            patch("bitcraft_preview.ui.tile.user32.SetWindowPos", return_value=1) as set_window_pos,
+            patch("game_preview.ui.tile.INLINE_LABEL", True),
+            patch("game_preview.ui.tile.user32.SetWindowPos", return_value=1) as set_window_pos,
         ):
             tile._sync_inline_label_window(ensure_visible=True)
 
@@ -78,8 +78,8 @@ class LivePreviewTileInlineLabelTests(unittest.TestCase):
         tile = self._tile(visible=True, label_visible=True)
 
         with (
-            patch("bitcraft_preview.ui.tile.INLINE_LABEL", True),
-            patch("bitcraft_preview.ui.tile.user32.SetWindowPos", return_value=0),
+            patch("game_preview.ui.tile.INLINE_LABEL", True),
+            patch("game_preview.ui.tile.user32.SetWindowPos", return_value=0),
         ):
             tile._sync_inline_label_window()
 
@@ -89,8 +89,8 @@ class LivePreviewTileInlineLabelTests(unittest.TestCase):
         tile = self._tile(visible=True, label_visible=True)
 
         with (
-            patch("bitcraft_preview.ui.tile.INLINE_LABEL", True),
-            patch("bitcraft_preview.ui.tile.user32.SetWindowPos", return_value=1) as set_window_pos,
+            patch("game_preview.ui.tile.INLINE_LABEL", True),
+            patch("game_preview.ui.tile.user32.SetWindowPos", return_value=1) as set_window_pos,
         ):
             tile._sync_inline_label_window(bring_to_foreground=True)
 
@@ -106,8 +106,8 @@ class LivePreviewTileInlineLabelTests(unittest.TestCase):
         tile = self._tile(visible=True, label_visible=False)
 
         with (
-            patch("bitcraft_preview.ui.tile.INLINE_LABEL", False),
-            patch("bitcraft_preview.ui.tile.user32.SetWindowPos", return_value=1) as set_window_pos,
+            patch("game_preview.ui.tile.INLINE_LABEL", False),
+            patch("game_preview.ui.tile.user32.SetWindowPos", return_value=1) as set_window_pos,
         ):
             tile._bring_to_foreground()
 

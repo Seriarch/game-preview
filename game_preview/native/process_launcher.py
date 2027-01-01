@@ -139,12 +139,12 @@ class ProcessLauncher:
         # Run taskkill as the target local user and only terminate Steam/game trees.
         # This avoids killing unrelated processes owned by that account.
         if not game_process_name:
-            from bitcraft_preview.game_profile import get_active_profile
+            from game_preview.game_profile import get_active_profile
 
-            game_process_name = get_active_profile().process_name
-        command_line = (
-            f'taskkill.exe /F /T /FI "USERNAME eq {username}" /IM steam.exe /IM {game_process_name}'
-        )
+            profile = get_active_profile()
+            game_process_name = profile.process_name if profile else ""
+        image_filters = "/IM steam.exe" + (f" /IM {game_process_name}" if game_process_name else "")
+        command_line = f'taskkill.exe /F /T /FI "USERNAME eq {username}" {image_filters}'
         return self._create_process(
             username=username,
             password=password,

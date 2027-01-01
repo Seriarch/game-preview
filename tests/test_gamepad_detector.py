@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from bitcraft_preview.win32.gamepad_detector import GamepadDetector
+from game_preview.win32.gamepad_detector import GamepadDetector
 
 
 class _FakeXInput:

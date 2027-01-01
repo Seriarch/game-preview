@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from bitcraft_preview.ui.overlay_manager import OverlayManager
+from game_preview.ui.overlay_manager import OverlayManager
 
 
 class _FakeOverlay:
@@ -49,13 +49,13 @@ class OverlayManagerLogicTests(unittest.TestCase):
 
     def test_should_show_overlays_when_focus_only_disabled(self):
         manager = self._manager()
-        with patch("bitcraft_preview.ui.overlay_manager.get_show_overlay_only_when_focused", return_value=False):
+        with patch("game_preview.ui.overlay_manager.get_show_overlay_only_when_focused", return_value=False):
             self.assertTrue(manager._should_show_overlays())
 
     def test_should_show_overlays_while_dragging_even_when_unfocused(self):
         manager = self._manager()
         manager.overlays = {123: _FakeOverlay(dragging=True)}
-        with patch("bitcraft_preview.ui.overlay_manager.get_show_overlay_only_when_focused", return_value=True):
+        with patch("game_preview.ui.overlay_manager.get_show_overlay_only_when_focused", return_value=True):
             self.assertTrue(manager._should_show_overlays(active_hwnd=0))
 
     def test_apply_live_settings_hides_when_focus_only_unfocused(self):
@@ -64,9 +64,9 @@ class OverlayManagerLogicTests(unittest.TestCase):
         manager.overlays = {111: overlay}
 
         with (
-            patch("bitcraft_preview.ui.overlay_manager.get_overlay_enabled", return_value=True),
-            patch("bitcraft_preview.ui.overlay_manager.get_show_overlay_only_when_focused", return_value=True),
-            patch("bitcraft_preview.ui.overlay_manager.get_hide_active_window_overlay", return_value=False),
+            patch("game_preview.ui.overlay_manager.get_overlay_enabled", return_value=True),
+            patch("game_preview.ui.overlay_manager.get_show_overlay_only_when_focused", return_value=True),
+            patch("game_preview.ui.overlay_manager.get_hide_active_window_overlay", return_value=False),
         ):
             manager._apply_live_settings()
 
@@ -81,9 +81,9 @@ class OverlayManagerLogicTests(unittest.TestCase):
         manager._is_target_process_foreground = lambda: True
 
         with (
-            patch("bitcraft_preview.ui.overlay_manager.get_overlay_enabled", return_value=True),
-            patch("bitcraft_preview.ui.overlay_manager.get_show_overlay_only_when_focused", return_value=True),
-            patch("bitcraft_preview.ui.overlay_manager.get_hide_active_window_overlay", return_value=False),
+            patch("game_preview.ui.overlay_manager.get_overlay_enabled", return_value=True),
+            patch("game_preview.ui.overlay_manager.get_show_overlay_only_when_focused", return_value=True),
+            patch("game_preview.ui.overlay_manager.get_hide_active_window_overlay", return_value=False),
         ):
             manager._apply_live_settings()
 

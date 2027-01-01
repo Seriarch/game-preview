@@ -1,9 +1,9 @@
 """Game profiles: which Steam game the multibox tool launches, finds and previews.
 
-Upstream BitCraft Preview hard-codes BitCraft (Steam app id, ``BitCraft.exe``,
-install folder names, window filters). This module moves all of that into
-named profiles stored in ``config.json`` under ``"games"``, so any Steam game
-can be multiboxed by adding a profile and making it active.
+Nothing about a particular game is built in. Each game is a named profile stored
+in ``config.json`` under ``"games"`` (Steam app id, process name, optional exe
+path, launch arguments and window-title filters), and one profile is active.
+Until the user adds a game, no profile is active and the app finds no windows.
 
 This module only uses the standard library so it can be imported and tested
 on any platform.
@@ -16,25 +16,11 @@ import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-DEFAULT_PROFILE_KEY = "bitcraft"
-
-# Built-in profiles. Users can add their own in config.json or from the GUI.
-BUILTIN_PROFILES: dict[str, dict[str, Any]] = {
-    "bitcraft": {
-        "name": "BitCraft",
-        "steam_app_id": "3454650",
-        "process_name": "BitCraft.exe",
-        "install_dir_names": ["BitCraft", "BitCraft Online"],
-        "exe_relative_path": "",
-        "launch_args": "",
-        "window_title_contains": "",
-        "window_title_excludes": ["MelonLoader"],
-    },
-}
+NO_GAME_MESSAGE = "No game selected. Add a game in Settings > Game first."
 
 DEFAULT_GAMES_CONFIG: dict[str, Any] = {
-    "active": DEFAULT_PROFILE_KEY,
-    "profiles": copy.deepcopy(BUILTIN_PROFILES),
+    "active": "",
+    "profiles": {},
 }
 
 
@@ -143,7 +129,7 @@ def make_profile_key(name: str, existing: set[str] | None = None) -> str:
 
 
 def normalize_games_config(games: Any) -> tuple[dict[str, Any], bool]:
-    """Return a ``games`` section with built-ins present and a valid active key.
+    """Return a well-formed ``games`` section with a valid (or empty) active key.
 
     The second value is True when anything had to be added or fixed.
     """
@@ -157,16 +143,12 @@ def normalize_games_config(games: Any) -> tuple[dict[str, Any], bool]:
     if not isinstance(profiles, dict):
         profiles = {}
         changed = True
-    for key, data in BUILTIN_PROFILES.items():
-        if key not in profiles:
-            profiles[key] = copy.deepcopy(data)
-            changed = True
     games["profiles"] = profiles
 
     active = str(games.get("active", "") or "").strip()
     if active not in profiles:
-        active = DEFAULT_PROFILE_KEY
-        changed = True
+        # Fall back to the first saved game, or to "no game selected".
+        active = next(iter(profiles), "")
     if games.get("active") != active:
         changed = True
     games["active"] = active
@@ -184,25 +166,40 @@ def list_profiles(cfg: dict[str, Any]) -> list[GameProfile]:
     return result
 
 
-def active_profile_from_config(cfg: dict[str, Any]) -> GameProfile:
+def active_profile_from_config(cfg: dict[str, Any]) -> GameProfile | None:
+    """Return the active game, or None when no (valid) game is selected."""
     games, _ = normalize_games_config(cfg.get("games"))
     key = games["active"]
+    if not key:
+        return None
     try:
         return profile_from_dict(key, games["profiles"][key])
     except GameProfileError:
-        return profile_from_dict(DEFAULT_PROFILE_KEY, BUILTIN_PROFILES[DEFAULT_PROFILE_KEY])
+        return None
+
+
+def watched_process_names(profile: GameProfile | None) -> set[str]:
+    """Lower-case process names that belong to one running instance."""
+    return profile.watched_process_names if profile else {"steam.exe"}
 
 
 # ---- Convenience wrappers that read/write config.json ----
 
-def get_active_profile() -> GameProfile:
-    from bitcraft_preview.config import load_config
+def get_active_profile() -> GameProfile | None:
+    from game_preview.config import load_config
 
     return active_profile_from_config(load_config())
 
 
+def require_active_profile() -> GameProfile:
+    profile = get_active_profile()
+    if profile is None:
+        raise GameProfileError(NO_GAME_MESSAGE)
+    return profile
+
+
 def set_active_profile(key: str) -> GameProfile:
-    from bitcraft_preview.config import load_config, save_config
+    from game_preview.config import load_config, save_config
 
     cfg = load_config()
     games, _ = normalize_games_config(cfg.get("games"))
@@ -216,7 +213,7 @@ def set_active_profile(key: str) -> GameProfile:
 
 
 def save_profile(profile: GameProfile, *, make_active: bool = False) -> GameProfile:
-    from bitcraft_preview.config import load_config, save_config
+    from game_preview.config import load_config, save_config
 
     # Validate by round-tripping through the parser.
     profile = profile_from_dict(profile.key, profile.to_config())

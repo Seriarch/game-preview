@@ -3,13 +3,13 @@ requires = ["flit_core >=3.2,<4"]
 build-backend = "flit_core.buildapi"
 
 [project]
-name = "bitcraft_preview"
+name = "game_preview"
 version = "0.4.4"
-description = "A Multibox tool for Bitcraft"
+description = "A multibox tool for any Steam game"
 dependencies = [
     "PySide6",
     "psutil",
 ]
 
 [project.scripts]
-bitcraft_preview = "bitcraft_preview.__main__:main"
+game_preview = "game_preview.__main__:main"

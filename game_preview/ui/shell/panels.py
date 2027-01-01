@@ -24,12 +24,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from bitcraft_preview import config
-from bitcraft_preview.assets import get_asset_path
-from bitcraft_preview import game_profile
-from bitcraft_preview.native.process_control import NativeProcessController
-from bitcraft_preview.native.state_manager import NativeModeStateManager
-from bitcraft_preview.ui.shell.accounts import (
+from game_preview import config
+from game_preview.assets import get_asset_path
+from game_preview import game_profile
+from game_preview.native.process_control import NativeProcessController
+from game_preview.native.state_manager import NativeModeStateManager
+from game_preview.ui.shell.accounts import (
     AccountRowState,
     AccountRowWidget,
     AccountsSelectionController,
@@ -37,7 +37,7 @@ from bitcraft_preview.ui.shell.accounts import (
     resolve_account_display_name,
     resolve_bulk_launch_targets,
 )
-from bitcraft_preview.ui.shell.widgets import CollapsibleSection, DirectInputSlider, HotkeyCaptureButton, TilePreviewWidget
+from game_preview.ui.shell.widgets import CollapsibleSection, DirectInputSlider, HotkeyCaptureButton, TilePreviewWidget
 
 
 class AddGameDialog(QDialog):
@@ -302,15 +302,22 @@ class SettingsPanel(QWidget):
         was_building = self._building
         self._building = True
         self.game_combo.clear()
-        for profile in game_profile.list_profiles(cfg):
+        profiles = game_profile.list_profiles(cfg)
+        if not profiles:
+            self.game_combo.addItem("No game yet, press Add game...", "")
+        for profile in profiles:
             self.game_combo.addItem(profile.name, profile.key)
-        index = self.game_combo.findData(active.key)
-        if index >= 0:
-            self.game_combo.setCurrentIndex(index)
+        if active is not None:
+            index = self.game_combo.findData(active.key)
+            if index >= 0:
+                self.game_combo.setCurrentIndex(index)
         self._show_game_details(active)
         self._building = was_building
 
-    def _show_game_details(self, profile: game_profile.GameProfile) -> None:
+    def _show_game_details(self, profile: game_profile.GameProfile | None) -> None:
+        if profile is None:
+            self.game_details.setText("Add the Steam game you want to run several copies of.")
+            return
         self.game_details.setText(f"Steam app {profile.steam_app_id} · watches {profile.process_name}")
 
     def _on_game_changed(self, _index: int) -> None:
@@ -581,7 +588,7 @@ class AccountsPanel(QWidget):
 
     def _collect_running_processes_by_user(self) -> dict[str, set[str]]:
         running: dict[str, set[str]] = {}
-        names = game_profile.get_active_profile().watched_process_names
+        names = game_profile.watched_process_names(game_profile.get_active_profile())
         for proc in psutil.process_iter(["name", "username"]):
             try:
                 name = (proc.info.get("name") or "").strip().lower()
@@ -743,7 +750,8 @@ class AccountsPanel(QWidget):
             return
         action_kind = self._pending_action_kind.get(instance_id, "")
         if action_kind in {"start", "restart"}:
-            timeout_message = f"Timed out waiting for {game_profile.get_active_profile().name} process."
+            active_game = game_profile.get_active_profile()
+            timeout_message = f"Timed out waiting for {active_game.name if active_game else 'the game'} process."
         else:
             timeout_message = "Timed out waiting for account to close."
         self._finish_row_action(instance_id, timeout_message, error=True)
@@ -754,7 +762,8 @@ class AccountsPanel(QWidget):
             return
 
         running_processes_by_user = self._collect_running_processes_by_user()
-        game_process = game_profile.get_active_profile().process_name_lower
+        active_game = game_profile.get_active_profile()
+        game_process = active_game.process_name_lower if active_game else ""
         now = time.monotonic()
         completed: list[tuple[str, str]] = []
 
@@ -769,7 +778,7 @@ class AccountsPanel(QWidget):
                 continue
             processes = running_processes_by_user.get(username, set())
             has_steam = "steam.exe" in processes
-            has_game = game_process in processes
+            has_game = bool(game_process) and game_process in processes
             is_running = bool(processes)
             if now < self._min_complete_after.get(instance_id, 0.0):
                 continue
