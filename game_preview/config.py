@@ -47,6 +47,8 @@ DEFAULT_CONFIG = {
         "max_instances": 8,
         "steam_instance_root": r"C:\GamePreview\SteamInstances",
         "local_user_prefix": "multibox",
+        # Steam library folder each account's steamapps links to; "" = Steam's own folder.
+        "steam_library_path": "",
         "steam_root_policy": "central_root",
         "instances": [],
         "last_reconcile": {
@@ -252,6 +254,17 @@ def get_switch_window_enabled():
 def get_switch_window_hotkey(): return str(load_config()["UserSettings"].get("switch_window_hotkey", "MOUSE5"))
 def get_preview_tile_width(): return max(100, int(load_config()["UserSettings"]["preview_tile_width"]))
 def get_preview_tile_height(): return max(60, int(load_config()["UserSettings"]["preview_tile_height"]))
+
+
+def get_watched_game_process_names() -> set[str]:
+    """Lower-case process names of every game whose windows are previewed right now."""
+    from game_preview.game_profile import watch_targets
+
+    by_user, any_user = watch_targets(load_config())
+    names = {profile.process_name_lower for profile in by_user.values()}
+    if any_user is not None:
+        names.add(any_user.process_name_lower)
+    return names
 
 
 def get_game_process_name() -> str:

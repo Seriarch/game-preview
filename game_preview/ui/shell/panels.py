@@ -212,24 +212,31 @@ class SettingsPanel(QWidget):
         game_content = QWidget(self)
         game_layout = QGridLayout(game_content)
         game_layout.setColumnStretch(1, 1)
-        game_layout.addWidget(QLabel("Active game"), 0, 0)
+        game_layout.addWidget(QLabel("Saved games"), 0, 0)
         self.game_combo = QComboBox(self)
+        self.game_combo.setToolTip("Also the game watched in Sandboxie mode")
         self.game_combo.currentIndexChanged.connect(self._on_game_changed)
         game_layout.addWidget(self.game_combo, 0, 1)
         self.add_game_button = QPushButton("Add game...", self)
         self.add_game_button.clicked.connect(self._on_add_game)
         game_layout.addWidget(self.add_game_button, 0, 2)
+        self.remove_game_button = QPushButton("Remove", self)
+        self.remove_game_button.clicked.connect(self._on_remove_game)
+        game_layout.addWidget(self.remove_game_button, 0, 3)
         self.game_details = QLabel("")
         self.game_details.setObjectName("MutedText")
         self.game_details.setWordWrap(True)
-        game_layout.addWidget(self.game_details, 1, 0, 1, 3)
+        game_layout.addWidget(self.game_details, 1, 0, 1, 4)
+        self.all_accounts_game_button = QPushButton("Use this game for all accounts", self)
+        self.all_accounts_game_button.clicked.connect(self._on_use_game_for_all)
+        game_layout.addWidget(self.all_accounts_game_button, 2, 0, 1, 2)
         game_hint = QLabel(
-            "Native accounts work for any game. If the new game is in a different Steam library "
-            "folder, run Native Setup again so each account can see it."
+            "Set up your Steam accounts first (Setup), then pick each account's game in Accounts. "
+            "Accounts can play different games. In Sandboxie mode the game chosen above is watched."
         )
         game_hint.setObjectName("MutedText")
         game_hint.setWordWrap(True)
-        game_layout.addWidget(game_hint, 2, 0, 1, 3)
+        game_layout.addWidget(game_hint, 3, 0, 1, 4)
 
         app_content = QWidget(self)
         app_layout = QVBoxLayout(app_content)
@@ -237,7 +244,7 @@ class SettingsPanel(QWidget):
         self.open_on_startup.stateChanged.connect(self._on_gui_flag_changed)
         app_layout.addWidget(self.open_on_startup)
 
-        self.game_section = CollapsibleSection("Game", game_content, collapsed=False, parent=self)
+        self.game_section = CollapsibleSection("Games", game_content, collapsed=False, parent=self)
         self.overlay_section = CollapsibleSection("Overlay", overlay_content, collapsed=False, parent=self)
         self.hotkey_section = CollapsibleSection("Hotkeys", hotkey_content, collapsed=False, parent=self)
         self.app_section = CollapsibleSection("Application", app_content, collapsed=True, parent=self)
@@ -296,6 +303,9 @@ class SettingsPanel(QWidget):
         self.tile_preview.set_tile_size(tile_width, tile_height)
         self._building = False
 
+    def reload_games(self) -> None:
+        self._load_game_profiles()
+
     def _load_game_profiles(self, cfg: dict | None = None) -> None:
         cfg = cfg if cfg is not None else config.load_config()
         active = game_profile.active_profile_from_config(cfg)
@@ -312,11 +322,13 @@ class SettingsPanel(QWidget):
             if index >= 0:
                 self.game_combo.setCurrentIndex(index)
         self._show_game_details(active)
+        self.remove_game_button.setEnabled(bool(profiles))
+        self.all_accounts_game_button.setEnabled(bool(profiles))
         self._building = was_building
 
     def _show_game_details(self, profile: game_profile.GameProfile | None) -> None:
         if profile is None:
-            self.game_details.setText("Add the Steam game you want to run several copies of.")
+            self.game_details.setText("No games yet. Add the Steam games your accounts will play.")
             return
         self.game_details.setText(f"Steam app {profile.steam_app_id} · watches {profile.process_name}")
 
@@ -340,6 +352,35 @@ class SettingsPanel(QWidget):
             return
         game_profile.save_profile(dialog.profile, make_active=True)
         self._load_game_profiles()
+        self.live_setting_changed.emit("active_game")
+
+    def _on_remove_game(self) -> None:
+        key = str(self.game_combo.currentData() or "")
+        if not key:
+            return
+        name = self.game_combo.currentText()
+        choice = QMessageBox.question(
+            self,
+            "Remove game",
+            f"Remove {name} from Game Preview? Accounts that play it go back to Steam only. "
+            "This doesn't touch the game itself.",
+        )
+        if choice != QMessageBox.StandardButton.Yes:
+            return
+        game_profile.remove_profile(key)
+        self._load_game_profiles()
+        self.live_setting_changed.emit("active_game")
+
+    def _on_use_game_for_all(self) -> None:
+        key = str(self.game_combo.currentData() or "")
+        if not key:
+            return
+        try:
+            count = game_profile.set_game_for_all_instances(key)
+        except game_profile.GameProfileError as e:
+            QMessageBox.warning(self, "Games", str(e))
+            return
+        QMessageBox.information(self, "Games", f"{self.game_combo.currentText()} is now the game for {count} account(s).")
         self.live_setting_changed.emit("active_game")
 
     def _on_gui_flag_changed(self) -> None:
@@ -389,6 +430,9 @@ class SettingsPanel(QWidget):
 
 
 class AccountsPanel(QWidget):
+    # Emitted when an account's game changes, so previews can refresh.
+    accounts_changed = Signal()
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._state = NativeModeStateManager()
@@ -498,7 +542,7 @@ class AccountsPanel(QWidget):
 
         title = QLabel("Accounts")
         title.setObjectName("SectionTitle")
-        subtitle = QLabel("Manage native accounts, launch state, and instance metadata.")
+        subtitle = QLabel("Start, stop and sign in each Steam account, and pick the game it plays.")
         subtitle.setObjectName("MutedText")
         subtitle.setToolTip("Ctrl+Click to select multiple accounts.")
 
@@ -506,7 +550,7 @@ class AccountsPanel(QWidget):
         root.addWidget(subtitle)
 
         toolbar = QHBoxLayout()
-        edit_hint = QLabel("Tip: Right-click an account -> Edit")
+        edit_hint = QLabel("Tip: Right-click an account -> Edit to rename it")
         edit_hint.setObjectName("MutedText")
         edit_hint.setToolTip("Right-click any account row and choose Edit to update nickname and entity ID.")
         toolbar.addWidget(edit_hint)
@@ -588,7 +632,7 @@ class AccountsPanel(QWidget):
 
     def _collect_running_processes_by_user(self) -> dict[str, set[str]]:
         running: dict[str, set[str]] = {}
-        names = game_profile.watched_process_names(game_profile.get_active_profile())
+        names = {"steam.exe"} | game_profile.all_game_process_names(config.load_config())
         for proc in psutil.process_iter(["name", "username"]):
             try:
                 name = (proc.info.get("name") or "").strip().lower()
@@ -620,6 +664,7 @@ class AccountsPanel(QWidget):
             display_name=resolve_account_display_name(instance),
             entity_id=instance.entity_id,
             is_running=self._is_instance_running(instance, running_processes_by_user),
+            game_key=getattr(instance, "game_key", "") or "",
         )
         row._status_icon = self._running_icon if row_state.is_running else self._stopped_icon
         row.update_state(row_state)
@@ -750,8 +795,8 @@ class AccountsPanel(QWidget):
             return
         action_kind = self._pending_action_kind.get(instance_id, "")
         if action_kind in {"start", "restart"}:
-            active_game = game_profile.get_active_profile()
-            timeout_message = f"Timed out waiting for {active_game.name if active_game else 'the game'} process."
+            game = self._game_for_instance_id(instance_id)
+            timeout_message = f"Timed out waiting for {game.name if game else 'Steam'} to start."
         else:
             timeout_message = "Timed out waiting for account to close."
         self._finish_row_action(instance_id, timeout_message, error=True)
@@ -762,8 +807,6 @@ class AccountsPanel(QWidget):
             return
 
         running_processes_by_user = self._collect_running_processes_by_user()
-        active_game = game_profile.get_active_profile()
-        game_process = active_game.process_name_lower if active_game else ""
         now = time.monotonic()
         completed: list[tuple[str, str]] = []
 
@@ -778,7 +821,8 @@ class AccountsPanel(QWidget):
                 continue
             processes = running_processes_by_user.get(username, set())
             has_steam = "steam.exe" in processes
-            has_game = bool(game_process) and game_process in processes
+            game = self._game_for_instance_id(instance_id)
+            has_game = game is not None and game.process_name_lower in processes
             is_running = bool(processes)
             if now < self._min_complete_after.get(instance_id, 0.0):
                 continue
@@ -786,7 +830,10 @@ class AccountsPanel(QWidget):
             action_kind = self._pending_action_kind.get(instance_id, "")
             if desired_running:
                 if has_game:
-                    completed.append((instance_id, "Game started."))
+                    completed.append((instance_id, f"{game.name} started."))
+                    continue
+                if has_steam and game is None:
+                    completed.append((instance_id, "Steam started."))
                     continue
                 if has_steam:
                     progress_message = "Steam started, waiting for game..."
@@ -932,8 +979,46 @@ class AccountsPanel(QWidget):
         self.refresh_data()
         self._set_feedback("Account metadata updated.")
 
+    def _game_for_instance_id(self, instance_id: str):
+        instance = self._instances_by_id.get(instance_id)
+        if instance is None:
+            return None
+        return game_profile.profile_for_key(config.load_config(), getattr(instance, "game_key", ""))
+
+    def _handle_open_chooser(self, instance_id: str) -> None:
+        if instance_id in self._busy_rows:
+            return
+        row = self._row_widgets.get(instance_id)
+        try:
+            self._controller.open_user_chooser(instance_id)
+        except Exception as exc:
+            if row is not None:
+                row.show_action_result(str(exc), error=True)
+            self._set_feedback(str(exc), error=True)
+            return
+        if row is not None:
+            row.show_action_result("Steam account chooser opening...")
+
+    def _handle_game_selected(self, instance_id: str, game_key: str) -> None:
+        try:
+            game_profile.set_instance_game(instance_id, game_key)
+        except game_profile.GameProfileError as exc:
+            self._set_feedback(str(exc), error=True)
+            return
+        instance = self._state.get_instance(instance_id)
+        if instance is not None:
+            self._instances_by_id[instance_id] = instance
+        game = game_profile.profile_for_key(config.load_config(), game_key)
+        label = resolve_account_display_name(instance) if instance is not None else instance_id
+        if game is None:
+            self._set_feedback(f"{label} now starts Steam only.")
+        else:
+            self._set_feedback(f"{label} now plays {game.name}. Restart it to switch games.")
+        self.accounts_changed.emit()
+
     def refresh_data(self) -> None:
         instances = self._state.list_instances()
+        game_choices = [(p.key, p.name) for p in game_profile.list_profiles(config.load_config())]
         running_processes_by_user = self._collect_running_processes_by_user()
         self._ordered_instance_ids = [inst.instance_id for inst in instances]
         self._instances_by_id = {inst.instance_id: inst for inst in instances}
@@ -966,6 +1051,7 @@ class AccountsPanel(QWidget):
                     display_name=resolve_account_display_name(inst),
                     entity_id=inst.entity_id,
                     is_running=self._is_instance_running(inst, running_processes_by_user),
+                    game_key=getattr(inst, "game_key", "") or "",
                 )
                 row_widget = AccountRowWidget(
                     row_state,
@@ -973,12 +1059,15 @@ class AccountsPanel(QWidget):
                     launch_icon=self._launch_icon,
                     restart_icon=self._restart_icon,
                     kill_icon=self._kill_icon,
+                    game_choices=game_choices,
                     parent=self.accounts_container,
                 )
                 row_widget.row_clicked.connect(self._handle_row_clicked)
                 row_widget.primary_requested.connect(self._handle_primary_action)
                 row_widget.kill_requested.connect(self._handle_kill_action)
                 row_widget.metadata_submitted.connect(self._handle_metadata_submitted)
+                row_widget.chooser_requested.connect(self._handle_open_chooser)
+                row_widget.game_selected.connect(self._handle_game_selected)
                 if inst.instance_id in self._busy_rows:
                     progress_message = self._row_progress_message.get(inst.instance_id)
                     if progress_message:
@@ -990,18 +1079,3 @@ class AccountsPanel(QWidget):
         self._sync_selection_state()
         self._sync_action_enabled_state()
 
-
-class PlaceholderPanel(QWidget):
-    def __init__(self, title: str, description: str, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        root = QVBoxLayout(self)
-        root.setContentsMargins(18, 18, 18, 18)
-        root.setSpacing(8)
-        title_label = QLabel(title)
-        title_label.setObjectName("SectionTitle")
-        desc_label = QLabel(description)
-        desc_label.setObjectName("MutedText")
-        desc_label.setWordWrap(True)
-        root.addWidget(title_label)
-        root.addWidget(desc_label)
-        root.addStretch(1)

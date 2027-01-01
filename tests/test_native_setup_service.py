@@ -66,13 +66,14 @@ class NativeSetupServiceTests(unittest.TestCase):
         cfg = manager.load_config()
         cfg["native_mode"]["steam_instance_root"] = self._base_root
         cfg["native_mode"]["max_instances"] = 2
+        cfg["native_mode"]["steam_library_path"] = self._library
         manager.save_config(cfg)
         return manager
 
     def test_reconcile_is_idempotent_and_reuses_users(self) -> None:
         manager = self._state()
         users = _FakeUserManager()
-        service = NativeSetupService(state=manager, user_manager=users, profile=_GAME)
+        service = NativeSetupService(state=manager, user_manager=users)
 
         install = SteamInstallInfo(
             steam_root=self._steam_root,
@@ -82,7 +83,7 @@ class NativeSetupServiceTests(unittest.TestCase):
 
         with patch("game_preview.native.setup_service.is_admin", return_value=True), patch(
             "game_preview.native.setup_service.get_primary_steam_path", return_value=self._steam_root
-        ), patch("game_preview.native.setup_service.find_game_install", return_value=install), patch.object(
+        ), patch.object(
             NativeSetupService, "_ensure_steamapps_link", return_value="created"
         ), patch("game_preview.native.state_manager.protect_text", side_effect=lambda p, **_: f"ENC:{p}"), patch(
             "game_preview.native.state_manager.unprotect_text", side_effect=lambda c: c.replace("ENC:", "", 1)
@@ -96,7 +97,7 @@ class NativeSetupServiceTests(unittest.TestCase):
 
         with patch("game_preview.native.setup_service.is_admin", return_value=True), patch(
             "game_preview.native.setup_service.get_primary_steam_path", return_value=self._steam_root
-        ), patch("game_preview.native.setup_service.find_game_install", return_value=install), patch.object(
+        ), patch.object(
             NativeSetupService, "_ensure_steamapps_link", return_value="reused"
         ), patch("game_preview.native.state_manager.protect_text", side_effect=lambda p, **_: f"ENC:{p}"), patch(
             "game_preview.native.state_manager.unprotect_text", side_effect=lambda c: c.replace("ENC:", "", 1)
@@ -111,20 +112,28 @@ class NativeSetupServiceTests(unittest.TestCase):
     def _reconcile_with_fakes(self, service: NativeSetupService, install: SteamInstallInfo, count: int):
         with patch("game_preview.native.setup_service.is_admin", return_value=True), patch(
             "game_preview.native.setup_service.get_primary_steam_path", return_value=self._steam_root
-        ), patch("game_preview.native.setup_service.find_game_install", return_value=install), patch.object(
+        ), patch.object(
             NativeSetupService, "_ensure_steamapps_link", return_value="created"
         ), patch("game_preview.native.state_manager.protect_text", side_effect=lambda p, **_: f"ENC:{p}"), patch(
             "game_preview.native.state_manager.unprotect_text", side_effect=lambda c: c.replace("ENC:", "", 1)
         ):
             return service.reconcile(count)
 
-    def test_reconcile_without_a_game_is_refused(self) -> None:
-        service = NativeSetupService(state=self._state(), user_manager=_FakeUserManager())
+    def test_reconcile_needs_no_game_and_links_steams_own_library(self) -> None:
+        manager = self._state()
+        cfg = manager.load_config()
+        cfg["native_mode"]["steam_library_path"] = ""
+        manager.save_config(cfg)
+        os.makedirs(os.path.join(self._steam_root, "steamapps"), exist_ok=True)
+        links = []
+        service = NativeSetupService(state=manager, user_manager=_FakeUserManager())
         with patch("game_preview.native.setup_service.is_admin", return_value=True), patch(
-            "game_preview.native.setup_service.get_active_profile", return_value=None
-        ), self.assertRaises(NativeSetupError) as ctx:
-            service.reconcile(2)
-        self.assertIn("No game selected", str(ctx.exception))
+            "game_preview.native.setup_service.get_primary_steam_path", return_value=self._steam_root
+        ), patch.object(
+            NativeSetupService, "_ensure_steamapps_link", side_effect=lambda link, target: links.append(target) or "created"
+        ), patch("game_preview.native.state_manager.protect_text", side_effect=lambda p, **_: f"ENC:{p}"):
+            service.reconcile(1)
+        self.assertEqual(links, [os.path.join(os.path.normpath(self._steam_root), "steamapps")])
 
     def test_reconcile_uses_configured_user_prefix(self) -> None:
         manager = self._state()
@@ -132,7 +141,7 @@ class NativeSetupServiceTests(unittest.TestCase):
         cfg["native_mode"]["local_user_prefix"] = "Alt Acct!"
         manager.save_config(cfg)
         users = _FakeUserManager()
-        service = NativeSetupService(state=manager, user_manager=users, profile=_GAME)
+        service = NativeSetupService(state=manager, user_manager=users)
         install = SteamInstallInfo(steam_root=self._steam_root, library_path=self._library, game_path="x.exe")
 
         self._reconcile_with_fakes(service, install, 2)
@@ -150,7 +159,7 @@ class NativeSetupServiceTests(unittest.TestCase):
             )
         users = _FakeUserManager()
         users._created.add("oldname1")
-        service = NativeSetupService(state=manager, user_manager=users, profile=_GAME)
+        service = NativeSetupService(state=manager, user_manager=users)
         install = SteamInstallInfo(steam_root=self._steam_root, library_path=self._library, game_path="x.exe")
 
         summary = self._reconcile_with_fakes(service, install, 2)
@@ -162,7 +171,7 @@ class NativeSetupServiceTests(unittest.TestCase):
     def test_repair_rotates_passwords_and_updates_state(self) -> None:
         manager = self._state()
         users = _FakeUserManager()
-        service = NativeSetupService(state=manager, user_manager=users, profile=_GAME)
+        service = NativeSetupService(state=manager, user_manager=users)
 
         with patch("game_preview.native.state_manager.protect_text", side_effect=lambda p, **_: f"ENC:{p}"), patch(
             "game_preview.native.state_manager.unprotect_text", side_effect=lambda c: c.replace("ENC:", "", 1)
@@ -195,7 +204,7 @@ class NativeSetupServiceTests(unittest.TestCase):
 
         manager = self._state()
         users = _FailingHardenUserManager()
-        service = NativeSetupService(state=manager, user_manager=users, profile=_GAME)
+        service = NativeSetupService(state=manager, user_manager=users)
 
         with patch("game_preview.native.state_manager.protect_text", side_effect=lambda p, **_: f"ENC:{p}"), patch(
             "game_preview.native.state_manager.unprotect_text", side_effect=lambda c: c.replace("ENC:", "", 1)
@@ -221,7 +230,7 @@ class NativeSetupServiceTests(unittest.TestCase):
     def test_cleanup_resets_native_state_and_deletes_managed_folders(self) -> None:
         manager = self._state()
         users = _FakeUserManager()
-        service = NativeSetupService(state=manager, user_manager=users, profile=_GAME)
+        service = NativeSetupService(state=manager, user_manager=users)
 
         instance_root = os.path.join(self._base_root, "Steam1")
         os.makedirs(instance_root, exist_ok=True)

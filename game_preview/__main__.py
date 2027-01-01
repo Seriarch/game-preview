@@ -2,7 +2,9 @@ import argparse
 import ctypes
 import os
 import signal
+import subprocess
 import sys
+import time
 
 from game_preview.config import DEBUG, ensure_config_exists, get_config_file_path, get_gui_settings
 from game_preview.assets import get_asset_path
@@ -142,6 +144,17 @@ def main():
         action="store_true",
         help="Acknowledge Windows user account modifications for native setup/repair/cleanup",
     )
+    parser.add_argument(
+        "--open-panel",
+        dest="open_panel",
+        help="Open the main window on this panel (setup, accounts or settings)",
+    )
+    parser.add_argument(
+        "--relaunched",
+        dest="relaunched",
+        action="store_true",
+        help=argparse.SUPPRESS,
+    )
     args = parser.parse_args()
 
     native_request = (
@@ -161,6 +174,14 @@ def main():
     kernel32 = ctypes.windll.kernel32
     _mutex = kernel32.CreateMutexW(None, False, mutex_name)
     last_error = kernel32.GetLastError()
+    if last_error == 183 and args.relaunched:
+        # Started by "Restart as administrator": give the old copy a moment to exit.
+        deadline = time.time() + 15
+        while last_error == 183 and time.time() < deadline:
+            kernel32.CloseHandle(_mutex)
+            time.sleep(0.5)
+            _mutex = kernel32.CreateMutexW(None, False, mutex_name)
+            last_error = kernel32.GetLastError()
     if last_error == 183:
         print("GamePreview is already running. Exiting.")
         return
@@ -248,8 +269,39 @@ def main():
     def _refresh_overlay_and_tray_labels() -> None:
         # Keep account labels and overlays in sync immediately after metadata edits.
         _rebuild_native_accounts_menu()
+        try:
+            _shell.accounts_panel.refresh_data()
+            _shell.setup_panel.refresh()
+        except Exception:
+            logger.debug("Could not refresh GUI panels", exc_info=True)
         if _manager is not None:
             _manager.refresh_windows()
+
+    def _show_setup_panel() -> None:
+        _shell.show_panel("setup")
+        _shell.show_from_tray()
+
+    def _relaunch_as_admin() -> None:
+        if getattr(sys, "frozen", False):
+            exe = sys.executable
+            params = ["--relaunched", "--open-panel", "setup"]
+        else:
+            exe = sys.executable
+            params = ["-m", "game_preview", "--relaunched", "--open-panel", "setup"]
+        working_dir = os.getcwd()
+        result = ctypes.windll.shell32.ShellExecuteW(
+            None, "runas", exe, subprocess.list2cmdline(params), working_dir, 1
+        )
+        # ShellExecuteW returns a value above 32 on success; the user may also decline the prompt.
+        if int(result) <= 32:
+            QMessageBox.warning(
+                None,
+                "Restart as administrator",
+                "Windows didn't start Game Preview as administrator, so nothing changed.",
+            )
+            return
+        _shell.mark_app_quitting()
+        app.quit()
 
     def _instance_menu_label(instance) -> str:
         controller = NativeProcessController()
@@ -524,11 +576,13 @@ def main():
             return True
 
         message = (
-            f"Native Mode {operation_name} requires Administrator privileges. "
-            "Please run GamePreview.exe as Administrator."
+            f"Account {operation_name} changes Windows user accounts, so it needs administrator rights.\n\n"
+            "Restart Game Preview as administrator now?"
         )
         logger.warning("Blocked native %s because process is not elevated", operation_name)
-        QMessageBox.warning(None, "Administrator Privileges Required", message)
+        choice = QMessageBox.question(None, "Administrator rights needed", message)
+        if choice == QMessageBox.StandardButton.Yes:
+            _relaunch_as_admin()
         return False
 
     def _confirm_native_account_changes(operation_name: str) -> bool:
@@ -546,11 +600,13 @@ def main():
         if not _require_native_admin("setup"):
             return
 
+        existing_count = len(NativeModeStateManager().list_instances())
         count, ok = QInputDialog.getInt(
             None,
-            "Native Mode Setup",
-            "How many native instances should be configured?",
-            value=8,
+            "Set up Steam accounts",
+            "How many Steam accounts do you want to run at once?\n"
+            "Each one gets its own Windows user and Steam folder.",
+            value=existing_count or 2,
             minValue=1,
             maxValue=32,
         )
@@ -663,6 +719,10 @@ def main():
     open_gui_action.triggered.connect(_show_gui_shell)
     tray_menu.addAction(open_gui_action)
 
+    open_setup_action = QAction("Open Setup", app)
+    open_setup_action.triggered.connect(_show_setup_panel)
+    tray_menu.addAction(open_setup_action)
+
     open_settings_action = QAction("Open Settings", app)
     open_settings_action.triggered.connect(_show_settings_panel)
     tray_menu.addAction(open_settings_action)
@@ -711,6 +771,21 @@ def main():
     _manager = OverlayManager()
     if hasattr(_shell, "settings_panel"):
         _shell.settings_panel.live_setting_changed.connect(lambda _key: _manager.schedule_live_settings_refresh())
+    _shell.accounts_panel.accounts_changed.connect(_manager.schedule_live_settings_refresh)
+
+    # Everything the tray menu does is also in the main window's Setup panel.
+    _shell.setup_panel.bind_actions(
+        {
+            "setup": _run_native_setup_from_tray,
+            "repair": _run_native_repair_from_tray,
+            "cleanup": _run_native_cleanup_from_tray,
+            "launch_all": _launch_all_instances_from_tray,
+            "kill_all": _kill_all_instances_from_tray,
+            "open_config": _open_config_from_tray,
+            "open_log": _open_log_from_tray,
+            "relaunch_admin": _relaunch_as_admin,
+        }
+    )
 
     _update_checker: UpdateChecker | None = None
 
@@ -748,7 +823,11 @@ def main():
     _update_check_timer.start()
     QTimer.singleShot(2000, _start_update_check)
 
-    if get_gui_settings().get("open_on_startup", False):
+    if args.open_panel:
+        _shell.show_panel(str(args.open_panel))
+        _show_gui_shell()
+    elif get_gui_settings().get("open_on_startup", False) or not NativeModeStateManager().list_instances():
+        # With no accounts yet, open the window so Setup is the first thing people see.
         _show_gui_shell()
 
     sys.exit(app.exec())

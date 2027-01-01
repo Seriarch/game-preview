@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QContextMenuEvent, QIcon
 from PySide6.QtWidgets import (
+    QComboBox,
     QFrame,
     QGraphicsOpacityEffect,
     QHBoxLayout,
@@ -26,6 +27,7 @@ class AccountRowState:
     display_name: str
     entity_id: str
     is_running: bool
+    game_key: str = ""
 
 
 class AccountsSelectionController:
@@ -98,6 +100,8 @@ class AccountRowWidget(QFrame):
     primary_requested = Signal(str)
     kill_requested = Signal(str)
     metadata_submitted = Signal(str, str, str)
+    chooser_requested = Signal(str)
+    game_selected = Signal(str, str)
 
     def __init__(
         self,
@@ -107,10 +111,14 @@ class AccountRowWidget(QFrame):
         launch_icon: QIcon,
         restart_icon: QIcon,
         kill_icon: QIcon,
+        game_choices: list[tuple[str, str]] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._row_state = row_state
+        # (key, name) pairs; key "" means "Steam only".
+        self._game_choices = list(game_choices or [])
+        self._updating_game_combo = False
         self._status_icon = status_icon
         self._launch_icon = launch_icon
         self._restart_icon = restart_icon
@@ -156,6 +164,22 @@ class AccountRowWidget(QFrame):
         text_layout.addWidget(self.subtitle_label)
 
         top.addLayout(text_layout, 1)
+
+        self.game_combo = QComboBox(self)
+        self.game_combo.setObjectName("AccountGameCombo")
+        self.game_combo.setToolTip("Game this account starts and shows in the preview tiles")
+        self.game_combo.setMinimumWidth(150)
+        self.game_combo.addItem("Steam only (no game)", "")
+        for key, name in self._game_choices:
+            self.game_combo.addItem(name, key)
+        self.game_combo.currentIndexChanged.connect(self._on_game_combo_changed)
+        top.addWidget(self.game_combo, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        self.chooser_button = QPushButton("Sign in", self)
+        self.chooser_button.setObjectName("AccountInlineButton")
+        self.chooser_button.setToolTip("Open Steam's account chooser for this account to sign in or switch Steam accounts")
+        self.chooser_button.clicked.connect(lambda: self.chooser_requested.emit(self.instance_id))
+        top.addWidget(self.chooser_button, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self.primary_button = QPushButton(self)
         self.primary_button.setObjectName("AccountActionButton")
@@ -251,6 +275,17 @@ class AccountRowWidget(QFrame):
         self.kill_button.setIconSize(QSize(18, 18))
         self.nickname_edit.setText(row_state.display_name if row_state.display_name != row_state.instance_id else "")
         self.entity_id_edit.setText(row_state.entity_id)
+        self._updating_game_combo = True
+        index = self.game_combo.findData(row_state.game_key or "")
+        if index < 0:
+            index = 0
+        self.game_combo.setCurrentIndex(index)
+        self._updating_game_combo = False
+
+    def _on_game_combo_changed(self, _index: int) -> None:
+        if self._updating_game_combo:
+            return
+        self.game_selected.emit(self.instance_id, str(self.game_combo.currentData() or ""))
 
     def set_selected(self, selected: bool) -> None:
         self.setProperty("selected", selected)
@@ -261,6 +296,8 @@ class AccountRowWidget(QFrame):
     def set_actions_enabled(self, enabled: bool) -> None:
         self.primary_button.setEnabled(enabled)
         self.kill_button.setEnabled(enabled)
+        self.chooser_button.setEnabled(enabled)
+        self.game_combo.setEnabled(enabled)
         self.save_button.setEnabled(enabled)
         self.cancel_button.setEnabled(enabled)
 
@@ -356,9 +393,12 @@ class AccountRowWidget(QFrame):
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:  # type: ignore[override]
         menu = QMenu(self)
         edit_action = menu.addAction("Edit")
+        chooser_action = menu.addAction("Open Steam account chooser")
         chosen = menu.exec(event.globalPos())
         if chosen == edit_action:
             self.show_editor("nickname")
+        elif chosen == chooser_action:
+            self.chooser_requested.emit(self.instance_id)
 
     def _submit_metadata(self) -> None:
         self.metadata_submitted.emit(self.instance_id, self.nickname_edit.text(), self.entity_id_edit.text())

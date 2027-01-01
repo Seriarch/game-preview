@@ -24,7 +24,8 @@ from game_preview.update_checker import GITHUB_RELEASES_PAGE
 
 from game_preview.assets import get_asset_path
 from game_preview import config
-from game_preview.ui.shell.panels import AccountsPanel, PlaceholderPanel, SettingsPanel
+from game_preview.ui.shell.panels import AccountsPanel, SettingsPanel
+from game_preview.ui.shell.setup_panel import SetupPanel
 
 
 class MainShellWindow(QMainWindow):
@@ -154,7 +155,7 @@ class MainShellWindow(QMainWindow):
 
         self.quick_setup_btn = QPushButton()
         self.quick_setup_btn.setObjectName("QuickActionButton")
-        self.quick_setup_btn.setToolTip("Open Setup placeholder (future guided multi-step setup flow)")
+        self.quick_setup_btn.setToolTip("Open Setup")
         self.quick_setup_btn.clicked.connect(lambda: self.show_panel("setup", sync_nav=False))
 
         self.quick_exit_btn = QPushButton()
@@ -195,25 +196,12 @@ class MainShellWindow(QMainWindow):
         self._sidebar_width_animation.finished.connect(self._on_sidebar_animation_finished)
 
     def _register_panels(self) -> None:
+        self.setup_panel = SetupPanel(self)
+        self._add_panel("setup", "Setup", self.setup_panel)
+        self.accounts_panel = AccountsPanel(self)
+        self._add_panel("accounts", "Accounts", self.accounts_panel)
         self.settings_panel = SettingsPanel(self)
-        self._add_panel("settings", "Settings", self.settings_panel, add_to_nav=False)
-        self._add_panel(
-            "setup",
-            "Setup",
-            PlaceholderPanel("Setup", "Do Setup via systray for now", self),
-            add_to_nav=False,
-        )
-        self._add_panel("accounts", "Accounts", AccountsPanel(self))
-        self._add_panel(
-            "monitor",
-            "Monitor",
-            PlaceholderPanel("Monitor", "WIP", self),
-        )
-        self._add_panel(
-            "map",
-            "Map",
-            PlaceholderPanel("Map", "WIP", self),
-        )
+        self._add_panel("settings", "Settings", self.settings_panel)
 
     def _add_panel(self, panel_id: str, title: str, widget: QWidget, add_to_nav: bool = True, scrollable: bool = True) -> None:
         if scrollable:
@@ -244,9 +232,9 @@ class MainShellWindow(QMainWindow):
 
     def _nav_icon_for_panel(self, panel_id: str) -> QIcon:
         icon_paths = {
+            "setup": self._asset_path("icons", "quick", "setup.png"),
             "accounts": self._asset_path("icons", "tabs", "accounts.png"),
-            "monitor": self._asset_path("icons", "tabs", "monitor.png"),
-            "map": self._asset_path("icons", "tabs", "map.png"),
+            "settings": self._asset_path("icons", "quick", "settings.png"),
         }
         path = icon_paths.get(panel_id)
         if path and os.path.exists(path):
@@ -277,8 +265,20 @@ class MainShellWindow(QMainWindow):
         self._sidebar_collapsed = bool(settings.get("sidebar_collapsed", False))
         self._apply_sidebar_state(persist=False, animate=False)
 
+        # Open on Setup until accounts exist, because that is the first step.
         panel_id = settings.get("last_panel", "settings")
+        if not self.setup_panel_has_accounts():
+            panel_id = "setup"
         self.show_panel(str(panel_id))
+
+    @staticmethod
+    def setup_panel_has_accounts() -> bool:
+        try:
+            from game_preview.native.state_manager import NativeModeStateManager
+
+            return bool(NativeModeStateManager().list_instances())
+        except Exception:
+            return True
 
     def show_panel(self, panel_id: str, sync_nav: bool = True) -> None:
         target = str(panel_id or "settings").strip().lower()
@@ -323,6 +323,10 @@ class MainShellWindow(QMainWindow):
             widget = widget.widget()
         if isinstance(widget, AccountsPanel):
             widget.refresh_data()
+        elif isinstance(widget, SetupPanel):
+            widget.refresh()
+        elif isinstance(widget, SettingsPanel):
+            widget.reload_games()
 
     def toggle_sidebar(self) -> None:
         self._sidebar_collapsed = not self._sidebar_collapsed

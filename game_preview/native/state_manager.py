@@ -42,6 +42,8 @@ class NativeInstance:
     tile_position_x: int = 0
     tile_position_y: int = 0
     status: str = "provisioning"
+    # Key of the game profile this account launches and previews; "" means Steam only.
+    game_key: str = ""
 
 
 class NativeModeStateManager:
@@ -137,6 +139,7 @@ class NativeModeStateManager:
         tile_position_x: int | None = None,
         tile_position_y: int | None = None,
         status: str | None = "ready",
+        game_key: str | None = None,
     ) -> NativeInstance:
         cfg = self.load_config()
         native = cfg["native_mode"]
@@ -167,6 +170,7 @@ class NativeModeStateManager:
             tile_position_x=int(existing.get("tile_position_x", 0)) if tile_position_x is None else int(tile_position_x),
             tile_position_y=int(existing.get("tile_position_y", 0)) if tile_position_y is None else int(tile_position_y),
             status=existing.get("status", "provisioning") if status is None else status,
+            game_key=str(existing.get("game_key", "") or "") if game_key is None else game_key,
         )
 
         data = asdict(instance)

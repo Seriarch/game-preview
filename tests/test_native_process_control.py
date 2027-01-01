@@ -92,12 +92,10 @@ class _FailingLauncher:
 
 class NativeProcessControlTests(unittest.TestCase):
     def setUp(self) -> None:
-        active = patch("game_preview.native.process_control.get_active_profile", return_value=_GAME)
-        required = patch("game_preview.native.process_control.require_active_profile", return_value=_GAME)
-        active.start()
-        required.start()
-        self.addCleanup(active.stop)
-        self.addCleanup(required.stop)
+        # Every account plays the test game unless a test says otherwise.
+        game = patch("game_preview.native.process_control.profile_for_key", return_value=_GAME)
+        game.start()
+        self.addCleanup(game.stop)
 
     def test_is_instance_running_true_for_matching_user_and_process_name(self) -> None:
         controller = NativeProcessController(state=_FakeState())
@@ -243,16 +241,30 @@ class NativeProcessControlTests(unittest.TestCase):
         sleep_mock.assert_not_called()
 
 
-    def test_launch_without_a_game_explains_what_to_do(self) -> None:
-        from game_preview.game_profile import GameProfileError
-
-        controller = NativeProcessController(state=_FakeState(), launcher=_FakeLauncher())
-        with patch(
-            "game_preview.native.process_control.require_active_profile",
-            side_effect=GameProfileError("No game selected."),
-        ), self.assertRaises(NativeProcessControlError) as ctx:
+    def test_launch_without_a_game_starts_steam_only(self) -> None:
+        launcher = _FakeLauncher()
+        controller = NativeProcessController(state=_FakeState(), launcher=launcher)
+        with patch("game_preview.native.process_control.profile_for_key", return_value=None):
             controller.launch_instance("steam1")
-        self.assertIn("No game selected", str(ctx.exception))
+        _mode, kwargs = launcher.calls[0]
+        self.assertIn("-silent", kwargs["args"])
+        self.assertNotIn("-applaunch", kwargs["args"])
+
+    def test_each_account_uses_its_own_game(self) -> None:
+        from game_preview.game_profile import profile_from_dict
+
+        other = profile_from_dict("other", {"name": "Other", "steam_app_id": "570", "process_name": "other.exe"})
+        state = _FakeState()
+        state.instance.game_key = "other"
+        launcher = _FakeLauncher()
+        controller = NativeProcessController(state=state, launcher=launcher)
+        with patch(
+            "game_preview.native.process_control.profile_for_key",
+            side_effect=lambda _cfg, key: other if key == "other" else None,
+        ):
+            controller.launch_instance("steam1")
+        _mode, kwargs = launcher.calls[0]
+        self.assertIn("-applaunch 570", kwargs["args"])
 
 
 if __name__ == "__main__":

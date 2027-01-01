@@ -2,8 +2,12 @@
 
 Nothing about a particular game is built in. Each game is a named profile stored
 in ``config.json`` under ``"games"`` (Steam app id, process name, optional exe
-path, launch arguments and window-title filters), and one profile is active.
-Until the user adds a game, no profile is active and the app finds no windows.
+path, launch arguments and window-title filters).
+
+Steam accounts come first: each native account can be given its own game
+(``game_key`` on the instance), or none, in which case only Steam is started.
+``games.active`` is the game watched for windows that don't belong to a
+native account (Sandboxie mode).
 
 This module only uses the standard library so it can be imported and tested
 on any platform.
@@ -183,6 +187,62 @@ def watched_process_names(profile: GameProfile | None) -> set[str]:
     return profile.watched_process_names if profile else {"steam.exe"}
 
 
+def profile_for_key(cfg: dict[str, Any], key: str | None) -> GameProfile | None:
+    """Return the saved game with this key, or None if it is empty, missing or invalid."""
+    key = str(key or "").strip()
+    if not key:
+        return None
+    games, _ = normalize_games_config(cfg.get("games"))
+    data = games["profiles"].get(key)
+    if data is None:
+        return None
+    try:
+        return profile_from_dict(key, data)
+    except GameProfileError:
+        return None
+
+
+def _native_instances(cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    native = cfg.get("native_mode")
+    if not isinstance(native, dict):
+        return []
+    rows = native.get("instances")
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+def instance_game_key(cfg: dict[str, Any], instance_id: str) -> str:
+    target = str(instance_id or "").strip().lower()
+    for row in _native_instances(cfg):
+        if str(row.get("instance_id", "")).strip().lower() == target:
+            return str(row.get("game_key", "") or "").strip()
+    return ""
+
+
+def watch_targets(cfg: dict[str, Any]) -> tuple[dict[str, GameProfile], GameProfile | None]:
+    """Which game windows to preview.
+
+    Returns ``(by_user, any_user)``: ``by_user`` maps a native account's Windows
+    user name (lower case) to the game picked for that account, and ``any_user``
+    is the game watched for every user, or None. ``any_user`` is only used
+    outside native mode (Sandboxie), so in native mode each account shows
+    only the game picked for it.
+    """
+    by_user: dict[str, GameProfile] = {}
+    for row in _native_instances(cfg):
+        username = str(row.get("local_username", "") or "").strip().lower()
+        profile = profile_for_key(cfg, row.get("game_key"))
+        if username and profile is not None:
+            by_user[username] = profile
+    mode = str(cfg.get("mode", "") or "").strip().lower()
+    any_user = None if mode == "native" else active_profile_from_config(cfg)
+    return by_user, any_user
+
+
+def all_game_process_names(cfg: dict[str, Any]) -> set[str]:
+    """Lower-case process names of every saved game."""
+    return {profile.process_name_lower for profile in list_profiles(cfg)}
+
+
 # ---- Convenience wrappers that read/write config.json ----
 
 def get_active_profile() -> GameProfile | None:
@@ -210,6 +270,52 @@ def set_active_profile(key: str) -> GameProfile:
     cfg["games"] = games
     save_config(cfg)
     return profile
+
+
+def remove_profile(key: str) -> None:
+    """Delete a saved game and clear it from any account that used it."""
+    from game_preview.config import load_config, save_config
+
+    cfg = load_config()
+    games, _ = normalize_games_config(cfg.get("games"))
+    games["profiles"].pop(key, None)
+    games, _ = normalize_games_config(games)
+    cfg["games"] = games
+    for row in _native_instances(cfg):
+        if row.get("game_key") == key:
+            row["game_key"] = ""
+    save_config(cfg)
+
+
+def set_instance_game(instance_id: str, key: str | None) -> None:
+    """Pick the game one native account launches and previews ("" or None for Steam only)."""
+    from game_preview.config import load_config, save_config
+
+    cfg = load_config()
+    key = str(key or "").strip()
+    if key and profile_for_key(cfg, key) is None:
+        raise GameProfileError(f"Unknown game profile: {key}")
+    target = str(instance_id or "").strip().lower()
+    for row in _native_instances(cfg):
+        if str(row.get("instance_id", "")).strip().lower() == target:
+            row["game_key"] = key
+            save_config(cfg)
+            return
+    raise GameProfileError(f"Unknown account: {instance_id}")
+
+
+def set_game_for_all_instances(key: str | None) -> int:
+    from game_preview.config import load_config, save_config
+
+    cfg = load_config()
+    key = str(key or "").strip()
+    if key and profile_for_key(cfg, key) is None:
+        raise GameProfileError(f"Unknown game profile: {key}")
+    rows = _native_instances(cfg)
+    for row in rows:
+        row["game_key"] = key
+    save_config(cfg)
+    return len(rows)
 
 
 def save_profile(profile: GameProfile, *, make_active: bool = False) -> GameProfile:
