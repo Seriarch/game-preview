@@ -57,7 +57,8 @@ class UpdateChecker(QThread):
             return
 
         latest = str(release.get("tag_name", "") or "").lstrip("Vv")
-        if updater.is_newer(latest, current):
+        # A release whose build is still being attached isn't offered yet.
+        if updater.is_newer(latest, current) and updater.select_asset(release) is not None:
             _log.info("Update available: %s -> %s", current, latest)
             self.update_available.emit(current, latest, release)
         else:

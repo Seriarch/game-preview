@@ -135,7 +135,7 @@ Notes:
 
 Packaged builds update themselves from this repository's GitHub Releases. Game Preview checks at start and every 30 minutes; when a newer release exists, a banner offers **Update now**, and **Setup > Updates** has **Check for updates** and **Install update**. The update downloads `GamePreview-windows.zip` from the release, checks its published SHA-256 checksum, waits for Game Preview to close, copies the new files over the old ones and starts the new version. Settings and accounts live in `%LOCALAPPDATA%\GamePreview`, so they are kept.
 
-To publish a release: bump `version` in `pyproject.toml`, merge, then push a matching tag (for example `git tag v0.5.0` and `git push origin v0.5.0`). The **Release GamePreview.exe** workflow builds it and creates the release.
+To publish a release: bump `version` in `pyproject.toml` and merge. Then on GitHub open **Releases > Draft a new release**, create a tag matching that version (for example `v0.5.0`) and press **Publish release**. The **Release GamePreview.exe** workflow builds the app and attaches `GamePreview-windows.zip` to the release within a few minutes; the app only offers the update once that file is there.
 
 The app can only see releases of a public repository. `SystemSettings.update_repo` in `config.json` sets which `owner/repo` it checks.
 
