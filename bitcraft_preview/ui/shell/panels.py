@@ -7,10 +7,16 @@ from PySide6.QtCore import QEvent, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -20,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from bitcraft_preview import config
 from bitcraft_preview.assets import get_asset_path
+from bitcraft_preview import game_profile
 from bitcraft_preview.native.process_control import NativeProcessController
 from bitcraft_preview.native.state_manager import NativeModeStateManager
 from bitcraft_preview.ui.shell.accounts import (
@@ -31,6 +38,61 @@ from bitcraft_preview.ui.shell.accounts import (
     resolve_bulk_launch_targets,
 )
 from bitcraft_preview.ui.shell.widgets import CollapsibleSection, DirectInputSlider, HotkeyCaptureButton, TilePreviewWidget
+
+
+class AddGameDialog(QDialog):
+    """Small form for adding a Steam game profile."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Add game")
+        form = QFormLayout(self)
+
+        self.name_edit = QLineEdit(self)
+        self.name_edit.setPlaceholderText("Display name, e.g. My Game")
+        self.app_id_edit = QLineEdit(self)
+        self.app_id_edit.setPlaceholderText("Number from the store URL: store.steampowered.com/app/<id>")
+        self.process_edit = QLineEdit(self)
+        self.process_edit.setPlaceholderText("Game window's process, e.g. MyGame.exe")
+        self.exe_path_edit = QLineEdit(self)
+        self.exe_path_edit.setPlaceholderText("Optional, e.g. Binaries/Win64/MyGame.exe")
+        self.args_edit = QLineEdit(self)
+        self.args_edit.setPlaceholderText("Optional extra launch arguments")
+        self.title_edit = QLineEdit(self)
+        self.title_edit.setPlaceholderText("Optional text the game window title must contain")
+
+        form.addRow("Name", self.name_edit)
+        form.addRow("Steam app id", self.app_id_edit)
+        form.addRow("Process name", self.process_edit)
+        form.addRow("Exe path in install folder", self.exe_path_edit)
+        form.addRow("Launch arguments", self.args_edit)
+        form.addRow("Window title contains", self.title_edit)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
+        buttons.accepted.connect(self._on_accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+        self.profile: game_profile.GameProfile | None = None
+
+    def _on_accept(self) -> None:
+        name = self.name_edit.text().strip()
+        existing = {p.key for p in game_profile.list_profiles(config.load_config())}
+        data = {
+            "name": name,
+            "steam_app_id": self.app_id_edit.text().strip(),
+            "process_name": self.process_edit.text().strip(),
+            "install_dir_names": [],
+            "exe_relative_path": self.exe_path_edit.text().strip(),
+            "launch_args": self.args_edit.text().strip(),
+            "window_title_contains": self.title_edit.text().strip(),
+            "window_title_excludes": [],
+        }
+        try:
+            self.profile = game_profile.profile_from_dict(game_profile.make_profile_key(name, existing), data)
+        except game_profile.GameProfileError as e:
+            QMessageBox.warning(self, "Add game", str(e))
+            return
+        self.accept()
 
 
 class SettingsPanel(QWidget):
@@ -80,7 +142,7 @@ class SettingsPanel(QWidget):
         )
         overlay_layout.addWidget(self.overlay_enabled, 2, 0, 1, 3)
 
-        self.focus_only_overlay = QCheckBox("Show overlay only when BitCraft is focused")
+        self.focus_only_overlay = QCheckBox("Show overlay only when the game is focused")
         self.focus_only_overlay.stateChanged.connect(
             lambda: self._set_user_bool("show_overlay_only_when_focused", self.focus_only_overlay.isChecked())
         )
@@ -147,16 +209,40 @@ class SettingsPanel(QWidget):
         hint.setWordWrap(True)
         hotkey_layout.addWidget(hint, 2, 0, 1, 2)
 
+        game_content = QWidget(self)
+        game_layout = QGridLayout(game_content)
+        game_layout.setColumnStretch(1, 1)
+        game_layout.addWidget(QLabel("Active game"), 0, 0)
+        self.game_combo = QComboBox(self)
+        self.game_combo.currentIndexChanged.connect(self._on_game_changed)
+        game_layout.addWidget(self.game_combo, 0, 1)
+        self.add_game_button = QPushButton("Add game...", self)
+        self.add_game_button.clicked.connect(self._on_add_game)
+        game_layout.addWidget(self.add_game_button, 0, 2)
+        self.game_details = QLabel("")
+        self.game_details.setObjectName("MutedText")
+        self.game_details.setWordWrap(True)
+        game_layout.addWidget(self.game_details, 1, 0, 1, 3)
+        game_hint = QLabel(
+            "Native accounts work for any game. If the new game is in a different Steam library "
+            "folder, run Native Setup again so each account can see it."
+        )
+        game_hint.setObjectName("MutedText")
+        game_hint.setWordWrap(True)
+        game_layout.addWidget(game_hint, 2, 0, 1, 3)
+
         app_content = QWidget(self)
         app_layout = QVBoxLayout(app_content)
         self.open_on_startup = QCheckBox("Open GUI on application startup")
         self.open_on_startup.stateChanged.connect(self._on_gui_flag_changed)
         app_layout.addWidget(self.open_on_startup)
 
+        self.game_section = CollapsibleSection("Game", game_content, collapsed=False, parent=self)
         self.overlay_section = CollapsibleSection("Overlay", overlay_content, collapsed=False, parent=self)
         self.hotkey_section = CollapsibleSection("Hotkeys", hotkey_content, collapsed=False, parent=self)
         self.app_section = CollapsibleSection("Application", app_content, collapsed=True, parent=self)
 
+        root.addWidget(self.game_section)
         root.addWidget(self.overlay_section)
         root.addWidget(self.hotkey_section)
         root.addWidget(self.app_section)
@@ -180,6 +266,7 @@ class SettingsPanel(QWidget):
         gui = config.get_gui_settings()
 
         self.open_on_startup.setChecked(gui.get("open_on_startup", False))
+        self._load_game_profiles(cfg)
 
         opacity = max(0.0, min(1.0, float(user.get("preview_opacity", 0.8))))
         self.preview_opacity.setValue(int(opacity * 100))
@@ -208,6 +295,45 @@ class SettingsPanel(QWidget):
         self.preview_tile_height_value.setText(str(tile_height))
         self.tile_preview.set_tile_size(tile_width, tile_height)
         self._building = False
+
+    def _load_game_profiles(self, cfg: dict | None = None) -> None:
+        cfg = cfg if cfg is not None else config.load_config()
+        active = game_profile.active_profile_from_config(cfg)
+        was_building = self._building
+        self._building = True
+        self.game_combo.clear()
+        for profile in game_profile.list_profiles(cfg):
+            self.game_combo.addItem(profile.name, profile.key)
+        index = self.game_combo.findData(active.key)
+        if index >= 0:
+            self.game_combo.setCurrentIndex(index)
+        self._show_game_details(active)
+        self._building = was_building
+
+    def _show_game_details(self, profile: game_profile.GameProfile) -> None:
+        self.game_details.setText(f"Steam app {profile.steam_app_id} · watches {profile.process_name}")
+
+    def _on_game_changed(self, _index: int) -> None:
+        if self._building:
+            return
+        key = self.game_combo.currentData()
+        if not key:
+            return
+        try:
+            profile = game_profile.set_active_profile(str(key))
+        except game_profile.GameProfileError as e:
+            QMessageBox.warning(self, "Game", str(e))
+            return
+        self._show_game_details(profile)
+        self.live_setting_changed.emit("active_game")
+
+    def _on_add_game(self) -> None:
+        dialog = AddGameDialog(self)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.profile is None:
+            return
+        game_profile.save_profile(dialog.profile, make_active=True)
+        self._load_game_profiles()
+        self.live_setting_changed.emit("active_game")
 
     def _on_gui_flag_changed(self) -> None:
         if self._building:
@@ -455,7 +581,7 @@ class AccountsPanel(QWidget):
 
     def _collect_running_processes_by_user(self) -> dict[str, set[str]]:
         running: dict[str, set[str]] = {}
-        names = {"steam.exe", "bitcraft.exe"}
+        names = game_profile.get_active_profile().watched_process_names
         for proc in psutil.process_iter(["name", "username"]):
             try:
                 name = (proc.info.get("name") or "").strip().lower()
@@ -617,7 +743,7 @@ class AccountsPanel(QWidget):
             return
         action_kind = self._pending_action_kind.get(instance_id, "")
         if action_kind in {"start", "restart"}:
-            timeout_message = "Timed out waiting for BitCraft process."
+            timeout_message = f"Timed out waiting for {game_profile.get_active_profile().name} process."
         else:
             timeout_message = "Timed out waiting for account to close."
         self._finish_row_action(instance_id, timeout_message, error=True)
@@ -628,6 +754,7 @@ class AccountsPanel(QWidget):
             return
 
         running_processes_by_user = self._collect_running_processes_by_user()
+        game_process = game_profile.get_active_profile().process_name_lower
         now = time.monotonic()
         completed: list[tuple[str, str]] = []
 
@@ -642,14 +769,14 @@ class AccountsPanel(QWidget):
                 continue
             processes = running_processes_by_user.get(username, set())
             has_steam = "steam.exe" in processes
-            has_bitcraft = "bitcraft.exe" in processes
+            has_game = game_process in processes
             is_running = bool(processes)
             if now < self._min_complete_after.get(instance_id, 0.0):
                 continue
 
             action_kind = self._pending_action_kind.get(instance_id, "")
             if desired_running:
-                if has_bitcraft:
+                if has_game:
                     completed.append((instance_id, "Game started."))
                     continue
                 if has_steam:

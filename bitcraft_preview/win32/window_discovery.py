@@ -5,6 +5,7 @@ from ctypes import wintypes
 import psutil
 import logging
 
+from bitcraft_preview.game_profile import GameProfile, get_active_profile
 from bitcraft_preview.win32.title_parse import parse_sandbox_name
 
 @dataclass
@@ -19,8 +20,11 @@ WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
 logger = logging.getLogger("bitcraft_preview")
 
-def enumerate_windows() -> list[ClientWindow]:
+def enumerate_windows(profile: GameProfile | None = None) -> list[ClientWindow]:
+    """List visible top-level windows that belong to the active game's process."""
     found_windows = []
+    profile = profile or get_active_profile()
+    target_process = profile.process_name_lower
     
     def enum_windows_proc(hwnd, lParam):
         if user32.IsWindowVisible(hwnd):
@@ -35,9 +39,9 @@ def enumerate_windows() -> list[ClientWindow]:
                 
                 try:
                     proc = psutil.Process(pid.value)
-                    if proc.name().lower() == "bitcraft.exe":
-                        # Skip MelonLoader consoles
-                        if "MelonLoader".lower() in title.lower():
+                    if proc.name().lower() == target_process:
+                        # Skip windows the profile excludes (e.g. MelonLoader consoles for BitCraft).
+                        if not profile.window_title_allowed(title):
                             return True
                             
                         sandbox_name = parse_sandbox_name(title)

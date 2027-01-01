@@ -5,6 +5,11 @@ import copy
 import sys
 
 from bitcraft_preview.version import get_app_version
+from bitcraft_preview.game_profile import (
+    DEFAULT_GAMES_CONFIG,
+    active_profile_from_config,
+    normalize_games_config,
+)
 
 logger = logging.getLogger("bitcraft_preview")
 APP_VERSION = get_app_version()
@@ -30,7 +35,6 @@ DEFAULT_CONFIG = {
     },
     "SystemSettings": {
         "warning": "Do not change these unless you know what you are doing!",
-        "process_name": "BitCraft.exe",
         "refresh_interval_ms": 250,          # Needs Restart
         "log_dir_name": "BitCraftPreview",
         "log_file_name": "bitcraft_preview.log",
@@ -42,6 +46,7 @@ DEFAULT_CONFIG = {
         "setup_date": "",
         "max_instances": 8,
         "steam_instance_root": r"C:\BitcraftPreview\SteamInstances",
+        "local_user_prefix": "multibox",
         "steam_root_policy": "central_root",
         "instances": [],
         "last_reconcile": {
@@ -57,6 +62,8 @@ DEFAULT_CONFIG = {
         "enabled": True,
         "instances": [],
     },
+    # Which game to launch and preview. See bitcraft_preview/game_profile.py.
+    "games": copy.deepcopy(DEFAULT_GAMES_CONFIG),
     "gui": {
         "open_on_startup": True,
         "sidebar_collapsed": False,
@@ -166,6 +173,11 @@ def load_config():
                     config_updated = True
                 merged_config["gui"] = merged_gui
 
+                merged_games, games_changed = normalize_games_config(merged_config.get("games"))
+                if games_changed:
+                    config_updated = True
+                merged_config["games"] = merged_games
+
                 if merged_config.get("version") != APP_VERSION:
                     merged_config["version"] = APP_VERSION
                     config_updated = True
@@ -209,7 +221,8 @@ def ensure_config_exists() -> bool:
 _current_config = load_config()
 
 # Expose constants for backward compatibility (some will be static per run)
-PROCESS_NAME = _current_config["SystemSettings"]["process_name"]
+# Process name of the active game at startup. Prefer get_game_process_name() for live lookups.
+PROCESS_NAME = active_profile_from_config(_current_config).process_name
 REFRESH_INTERVAL_MS = _current_config["SystemSettings"]["refresh_interval_ms"]
 LOG_DIR_NAME = _current_config["SystemSettings"]["log_dir_name"]
 LOG_FILE_NAME = _current_config["SystemSettings"]["log_file_name"]
@@ -238,6 +251,10 @@ def get_switch_window_enabled():
 def get_switch_window_hotkey(): return str(load_config()["UserSettings"].get("switch_window_hotkey", "MOUSE5"))
 def get_preview_tile_width(): return max(100, int(load_config()["UserSettings"]["preview_tile_width"]))
 def get_preview_tile_height(): return max(60, int(load_config()["UserSettings"]["preview_tile_height"]))
+
+
+def get_game_process_name() -> str:
+    return active_profile_from_config(load_config()).process_name
 
 
 def get_current_mode() -> str:

@@ -126,6 +126,34 @@ class NativeProcessControlTests(unittest.TestCase):
         self.assertIn("-applaunch 3454650", kwargs["args"])
         self.assertNotIn("-userchooser", kwargs["args"])
 
+    def test_launch_uses_pinned_game_profile(self) -> None:
+        from bitcraft_preview.game_profile import profile_from_dict
+
+        profile = profile_from_dict(
+            "other",
+            {"name": "Other", "steam_app_id": "570", "process_name": "other.exe", "launch_args": "-windowed"},
+        )
+        launcher = _FakeLauncher()
+        controller = NativeProcessController(state=_FakeState(), launcher=launcher, profile=profile)
+
+        controller.launch_instance("steam1")
+
+        _mode, kwargs = launcher.calls[0]
+        self.assertIn("-applaunch 570 -windowed", kwargs["args"])
+        self.assertNotIn("3454650", kwargs["args"])
+
+    def test_is_instance_running_watches_pinned_game_process(self) -> None:
+        from bitcraft_preview.game_profile import profile_from_dict
+
+        profile = profile_from_dict("other", {"steam_app_id": "570", "process_name": "Other.exe"})
+        controller = NativeProcessController(state=_FakeState(), profile=profile)
+        procs = [_Proc("BitCraft.exe", "MACHINE\\bitcraft1")]
+        with patch("bitcraft_preview.native.process_control.psutil.process_iter", return_value=procs):
+            self.assertFalse(controller.is_instance_running("steam1"))
+        procs = [_Proc("other.exe", "MACHINE\\bitcraft1")]
+        with patch("bitcraft_preview.native.process_control.psutil.process_iter", return_value=procs):
+            self.assertTrue(controller.is_instance_running("steam1"))
+
     def test_launch_instance_explains_account_restriction(self) -> None:
         controller = NativeProcessController(state=_FakeState(), launcher=_FailingLauncher())
 

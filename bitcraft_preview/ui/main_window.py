@@ -2,6 +2,7 @@ from PySide6.QtWidgets import QMainWindow, QGridLayout, QWidget, QLabel
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QIcon
 
+from bitcraft_preview.game_profile import get_active_profile
 from bitcraft_preview.win32.window_discovery import enumerate_windows
 from bitcraft_preview.ui.tile import LivePreviewTile
 from bitcraft_preview.config import REFRESH_INTERVAL_MS
@@ -30,7 +31,7 @@ class MainWindow(QMainWindow):
         self.grid_layout.setContentsMargins(10, 10, 10, 10)
         self.grid_layout.setSpacing(10)
         
-        self.empty_label = QLabel("No BitCraft clients found", self)
+        self.empty_label = QLabel(f"No {get_active_profile().name} clients found", self)
         self.empty_label.setAlignment(Qt.AlignCenter)
         self.grid_layout.addWidget(self.empty_label, 0, 0)
 

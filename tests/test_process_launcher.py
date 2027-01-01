@@ -83,5 +83,20 @@ class ProcessLauncherTests(unittest.TestCase):
         self.assertIn('/T', command_line)
 
 
+    def test_taskkill_for_user_uses_given_game_process(self) -> None:
+        launcher = ProcessLauncher()
+        captured = {}
+
+        def _fake_create_process(**kwargs):
+            captured.update(kwargs)
+            return 1
+
+        with patch.object(launcher, "_create_process", side_effect=_fake_create_process):
+            launcher.taskkill_for_user(username="multibox1", password="pw", game_process_name="OtherGame.exe")
+
+        self.assertIn("/IM OtherGame.exe", captured["command_line"])
+        self.assertNotIn("BitCraft.exe", captured["command_line"])
+
+
 if __name__ == "__main__":
     unittest.main()

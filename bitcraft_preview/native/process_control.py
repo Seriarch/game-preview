@@ -10,11 +10,14 @@ from typing import List
 
 import psutil
 
+from bitcraft_preview.game_profile import GameProfile, get_active_profile
+
 from .process_launcher import ProcessLaunchError, ProcessLauncher
 from .state_manager import NativeInstance, NativeModeStateManager
 
 logger = logging.getLogger(__name__)
 
+# Kept for backward compatibility; the launched game now comes from the active game profile.
 APP_ID_BITCRAFT = 3454650
 
 ERROR_ACCOUNT_RESTRICTION = 1327
@@ -65,9 +68,21 @@ class LaunchResult:
 class NativeProcessController:
     """High-level launch/restart/account-chooser flow for Native Mode instances."""
 
-    def __init__(self, state: NativeModeStateManager | None = None, launcher: ProcessLauncher | None = None) -> None:
+    def __init__(
+        self,
+        state: NativeModeStateManager | None = None,
+        launcher: ProcessLauncher | None = None,
+        profile: GameProfile | None = None,
+    ) -> None:
         self._state = state or NativeModeStateManager()
         self._launcher = launcher or ProcessLauncher()
+        # When no profile is pinned, read the active one from config on each use so
+        # switching games in the GUI takes effect without restarting.
+        self._profile = profile
+
+    @property
+    def profile(self) -> GameProfile:
+        return self._profile or get_active_profile()
 
     def _resolve_instance(self, instance_ref: str) -> NativeInstance:
         instance = self._state.get_instance(instance_ref)
@@ -94,7 +109,7 @@ class NativeProcessController:
     def is_instance_running(self, instance_ref: str) -> bool:
         instance = self._resolve_instance(instance_ref)
         target_user = instance.local_username.strip().lower()
-        names = {"steam.exe", "bitcraft.exe"}
+        names = self.profile.watched_process_names
 
         for proc in psutil.process_iter(["name", "username"]):
             try:
@@ -110,7 +125,7 @@ class NativeProcessController:
         return False
 
     def force_kill_instance_processes(self, instance_ref: str, timeout: float = 10.0) -> None:
-        """Force-kill all Steam and BitCraft processes for this instance.
+        """Force-kill all Steam and game processes for this instance.
         
         Args:
             instance_ref: Instance ID or local username
@@ -118,7 +133,7 @@ class NativeProcessController:
         """
         instance = self._resolve_instance(instance_ref)
         target_user = instance.local_username.strip().lower()
-        target_names = {"steam.exe", "bitcraft.exe"}
+        target_names = self.profile.watched_process_names
         
         # Find all matching processes
         processes_to_kill: List[psutil.Process] = []
@@ -160,7 +175,7 @@ class NativeProcessController:
             time.sleep(0.2)  # Short polling interval
 
     def kill_all_instances(self, timeout: float = 10.0, kill_interval: float = 0.1) -> int:
-        """Force-kill all Steam and BitCraft processes for ALL configured native instances.
+        """Force-kill all Steam and game processes for ALL configured native instances.
         
         Args:
             timeout: Maximum seconds to wait for processes to terminate
@@ -174,7 +189,7 @@ class NativeProcessController:
             return 0
         
         target_users = {inst.local_username.strip().lower() for inst in instances}
-        target_names = {"steam.exe", "bitcraft.exe"}
+        target_names = self.profile.watched_process_names
         
         # Find all matching processes across all native instance users
         processes_to_kill: List[psutil.Process] = []
@@ -258,7 +273,7 @@ class NativeProcessController:
                 "Pre-launch kill: instance=%s user=%s restart=%s chooser=%s",
                 instance.instance_id, instance.local_username, restart_mode, userchooser_mode,
             )
-            # Force-kill all Steam/BitCraft processes for this user before launching.
+            # Force-kill all Steam/game processes for this user before launching.
             # This avoids stale CEF state, IPC conflicts, and ensures clean startup.
             self.force_kill_instance_processes(instance.instance_id, timeout=10.0)
             # Wait for Windows to fully unload the user profile before relaunching.
@@ -287,7 +302,7 @@ class NativeProcessController:
             except ProcessLaunchError as e:
                 raise self._friendly_launch_error(instance, e) from e
         else:
-            args = f"-master_ipc_name_override {override} -silent -applaunch {APP_ID_BITCRAFT}"
+            args = f"-master_ipc_name_override {override} -silent {self.profile.applaunch_args()}"
             try:
                 steam_pid = self._launcher.launch_silent(
                     username=instance.local_username,

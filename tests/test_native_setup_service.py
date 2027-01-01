@@ -74,12 +74,12 @@ class NativeSetupServiceTests(unittest.TestCase):
         install = SteamInstallInfo(
             steam_root=self._steam_root,
             library_path=self._library,
-            bitcraft_path=os.path.join(self._library, "steamapps", "common", "BitCraft", "BitCraft.exe"),
+            game_path=os.path.join(self._library, "steamapps", "common", "BitCraft", "BitCraft.exe"),
         )
 
         with patch("bitcraft_preview.native.setup_service.is_admin", return_value=True), patch(
             "bitcraft_preview.native.setup_service.get_primary_steam_path", return_value=self._steam_root
-        ), patch("bitcraft_preview.native.setup_service.find_bitcraft_install", return_value=install), patch.object(
+        ), patch("bitcraft_preview.native.setup_service.find_game_install", return_value=install), patch.object(
             NativeSetupService, "_ensure_steamapps_link", return_value="created"
         ), patch("bitcraft_preview.native.state_manager.protect_text", side_effect=lambda p, **_: f"ENC:{p}"), patch(
             "bitcraft_preview.native.state_manager.unprotect_text", side_effect=lambda c: c.replace("ENC:", "", 1)
@@ -88,12 +88,12 @@ class NativeSetupServiceTests(unittest.TestCase):
 
         self.assertEqual(first.users_created, 2)
         self.assertEqual(first.users_reused, 0)
-        self.assertEqual(users.hardened, ["bitcraft1", "bitcraft2"])
+        self.assertEqual(users.hardened, ["multibox1", "multibox2"])
         self.assertEqual(len(manager.list_instances()), 2)
 
         with patch("bitcraft_preview.native.setup_service.is_admin", return_value=True), patch(
             "bitcraft_preview.native.setup_service.get_primary_steam_path", return_value=self._steam_root
-        ), patch("bitcraft_preview.native.setup_service.find_bitcraft_install", return_value=install), patch.object(
+        ), patch("bitcraft_preview.native.setup_service.find_game_install", return_value=install), patch.object(
             NativeSetupService, "_ensure_steamapps_link", return_value="reused"
         ), patch("bitcraft_preview.native.state_manager.protect_text", side_effect=lambda p, **_: f"ENC:{p}"), patch(
             "bitcraft_preview.native.state_manager.unprotect_text", side_effect=lambda c: c.replace("ENC:", "", 1)
@@ -102,8 +102,51 @@ class NativeSetupServiceTests(unittest.TestCase):
 
         self.assertEqual(second.users_created, 0)
         self.assertEqual(second.users_reused, 2)
-        self.assertEqual(users.hardened, ["bitcraft1", "bitcraft2", "bitcraft1", "bitcraft2"])
+        self.assertEqual(users.hardened, ["multibox1", "multibox2", "multibox1", "multibox2"])
         self.assertEqual(len(manager.list_instances()), 2)
+
+    def _reconcile_with_fakes(self, service: NativeSetupService, install: SteamInstallInfo, count: int):
+        with patch("bitcraft_preview.native.setup_service.is_admin", return_value=True), patch(
+            "bitcraft_preview.native.setup_service.get_primary_steam_path", return_value=self._steam_root
+        ), patch("bitcraft_preview.native.setup_service.find_game_install", return_value=install), patch.object(
+            NativeSetupService, "_ensure_steamapps_link", return_value="created"
+        ), patch("bitcraft_preview.native.state_manager.protect_text", side_effect=lambda p, **_: f"ENC:{p}"), patch(
+            "bitcraft_preview.native.state_manager.unprotect_text", side_effect=lambda c: c.replace("ENC:", "", 1)
+        ):
+            return service.reconcile(count)
+
+    def test_reconcile_uses_configured_user_prefix(self) -> None:
+        manager = self._state()
+        cfg = manager.load_config()
+        cfg["native_mode"]["local_user_prefix"] = "Alt Acct!"
+        manager.save_config(cfg)
+        users = _FakeUserManager()
+        service = NativeSetupService(state=manager, user_manager=users)
+        install = SteamInstallInfo(steam_root=self._steam_root, library_path=self._library, game_path="x.exe")
+
+        self._reconcile_with_fakes(service, install, 2)
+
+        self.assertEqual(users.hardened, ["altacct1", "altacct2"])
+
+    def test_reconcile_keeps_existing_account_names(self) -> None:
+        manager = self._state()
+        with patch("bitcraft_preview.native.state_manager.protect_text", side_effect=lambda p, **_: f"ENC:{p}"):
+            manager.upsert_instance(
+                instance_id="steam1",
+                local_username="bitcraft1",
+                plain_password="oldpw",
+                status="ready",
+            )
+        users = _FakeUserManager()
+        users._created.add("bitcraft1")
+        service = NativeSetupService(state=manager, user_manager=users)
+        install = SteamInstallInfo(steam_root=self._steam_root, library_path=self._library, game_path="x.exe")
+
+        summary = self._reconcile_with_fakes(service, install, 2)
+
+        self.assertEqual(users.hardened, ["bitcraft1", "multibox2"])
+        self.assertEqual(summary.users_reused, 1)
+        self.assertEqual(manager.get_instance("steam1").local_username, "bitcraft1")
 
     def test_repair_rotates_passwords_and_updates_state(self) -> None:
         manager = self._state()
