@@ -50,6 +50,6 @@ def get_app_version() -> str:
         return pyproject_version
 
     try:
-        return metadata.version("bitcraft_preview")
+        return metadata.version("game_preview")
     except metadata.PackageNotFoundError:
         return "0.0.0+unknown"

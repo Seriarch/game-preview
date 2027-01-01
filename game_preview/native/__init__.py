@@ -1,4 +1,4 @@
-"""Native Mode infrastructure for BitCraft Preview."""
+"""Native Mode infrastructure for Game Preview."""
 
 from .local_user_manager import LocalUserManager, LocalUserError
 from .process_control import NativeProcessController, NativeProcessControlError
@@ -7,7 +7,6 @@ from .setup_service import CleanupSummary, NativeSetupError, NativeSetupService,
 from .steam_locator import (
     SteamInstallInfo,
     SteamLocatorError,
-    find_bitcraft_install,
     find_game_install,
     get_primary_steam_path,
 )
@@ -28,7 +27,6 @@ __all__ = [
     "setup_disclaimer_text",
     "SteamInstallInfo",
     "SteamLocatorError",
-    "find_bitcraft_install",
     "find_game_install",
     "get_primary_steam_path",
     "NativeModeStateManager",

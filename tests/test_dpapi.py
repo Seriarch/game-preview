@@ -1,6 +1,6 @@
 import unittest
 
-from bitcraft_preview.native.dpapi import protect_text, unprotect_text
+from game_preview.native.dpapi import protect_text, unprotect_text
 
 
 class DpapiTests(unittest.TestCase):

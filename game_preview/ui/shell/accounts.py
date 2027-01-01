@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from bitcraft_preview.native.state_manager import NativeInstance
+from game_preview.native.state_manager import NativeInstance
 
 
 @dataclass(frozen=True)

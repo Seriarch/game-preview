@@ -4,11 +4,11 @@ import os
 import signal
 import sys
 
-from bitcraft_preview.config import DEBUG, ensure_config_exists, get_config_file_path, get_gui_settings
-from bitcraft_preview.assets import get_asset_path
-from bitcraft_preview.logging_setup import get_log_directory_path, init_logging
-from bitcraft_preview.version import get_app_version
-from bitcraft_preview.native import (
+from game_preview.config import DEBUG, ensure_config_exists, get_config_file_path, get_gui_settings
+from game_preview.assets import get_asset_path
+from game_preview.logging_setup import get_log_directory_path, init_logging
+from game_preview.version import get_app_version
+from game_preview.native import (
     NativeProcessControlError,
     NativeProcessController,
     NativeModeStateManager,
@@ -17,13 +17,13 @@ from bitcraft_preview.native import (
     is_admin,
     setup_disclaimer_text,
 )
-from bitcraft_preview.win32.gamepad_detector import GamepadDetector
+from game_preview.win32.gamepad_detector import GamepadDetector
 
 
 def _run_native_cli(args) -> None:
     # Initialize logging for CLI operations to ensure debug info is captured.
     logger = init_logging()
-    logger.info("Starting BitCraft Preview native CLI v%s", get_app_version())
+    logger.info("Starting Game Preview native CLI v%s", get_app_version())
     if ensure_config_exists():
         logger.info("Using config file: %s", get_config_file_path())
     
@@ -157,24 +157,24 @@ def main():
         _run_native_cli(args)
         return
 
-    mutex_name = "Global\\BitCraftPreview_SingleInstanceMutex"
+    mutex_name = "Global\\GamePreview_SingleInstanceMutex"
     kernel32 = ctypes.windll.kernel32
     _mutex = kernel32.CreateMutexW(None, False, mutex_name)
     last_error = kernel32.GetLastError()
     if last_error == 183:
-        print("BitCraftPreview is already running. Exiting.")
+        print("GamePreview is already running. Exiting.")
         return
 
     from PySide6.QtCore import QTimer, QUrl
     from PySide6.QtGui import QAction, QDesktopServices, QIcon
     from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon
 
-    from bitcraft_preview.ui.main_shell import MainShellWindow, build_dark_stylesheet
-    from bitcraft_preview.ui.overlay_manager import OverlayManager
-    from bitcraft_preview.update_checker import GITHUB_RELEASES_PAGE, UpdateChecker
+    from game_preview.ui.main_shell import MainShellWindow, build_dark_stylesheet
+    from game_preview.ui.overlay_manager import OverlayManager
+    from game_preview.update_checker import GITHUB_RELEASES_PAGE, UpdateChecker
 
     logger = init_logging()
-    logger.info("Starting BitCraft Preview application v%s", get_app_version())
+    logger.info("Starting Game Preview application v%s", get_app_version())
     if ensure_config_exists():
         logger.info("Using config file: %s", get_config_file_path())
     else:
@@ -190,8 +190,8 @@ def main():
                 "Controller Detected",
                 (
                     "A controller is currently connected.\n\n"
-                    "Known issue: some games (for example BitCraft) crash when another instance "
-                    "is already running and a controller is connected."
+                    "Known issue: some games crash when another copy is already running "
+                    "and a controller is connected."
 
                 ),
             )
@@ -215,7 +215,7 @@ def main():
         logger.warning("System tray icon not found at: %s", systemtray_icon_path)
         fallback_icon = app.style().standardIcon(app.style().StandardPixmap.SP_ComputerIcon)
         tray_icon.setIcon(fallback_icon)
-    tray_icon.setToolTip("BitCraft Preview")
+    tray_icon.setToolTip("Game Preview")
 
     tray_menu = QMenu()
     native_accounts_menu = QMenu("Native Accounts", tray_menu)
@@ -233,8 +233,8 @@ def main():
 
     _shell.hidden_to_tray.connect(
         lambda: _show_tray_balloon(
-            "BitCraft Preview",
-            "BitCraft Preview is still running in the system tray.",
+            "Game Preview",
+            "Game Preview is still running in the system tray.",
         )
     )
 
@@ -525,7 +525,7 @@ def main():
 
         message = (
             f"Native Mode {operation_name} requires Administrator privileges. "
-            "Please run BitCraftPreview.exe as Administrator."
+            "Please run GamePreview.exe as Administrator."
         )
         logger.warning("Blocked native %s because process is not elevated", operation_name)
         QMessageBox.warning(None, "Administrator Privileges Required", message)

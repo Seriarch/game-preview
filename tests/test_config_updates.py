@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from bitcraft_preview import config
+from game_preview import config
 
 
 class ConfigUpdateTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class ConfigUpdateTests(unittest.TestCase):
                     # Missing newer settings that exist in DEFAULT_CONFIG
                 },
                 "SystemSettings": {
-                    "process_name": "BitCraft.exe",
+                    "process_name": "Game.exe",
                     "refresh_interval_ms": 250,
                 },
                 "native_mode": {"enabled": False, "instances": []},

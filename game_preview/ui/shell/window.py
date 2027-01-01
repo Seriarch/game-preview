@@ -20,11 +20,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from bitcraft_preview.update_checker import GITHUB_RELEASES_PAGE
+from game_preview.update_checker import GITHUB_RELEASES_PAGE
 
-from bitcraft_preview.assets import get_asset_path
-from bitcraft_preview import config
-from bitcraft_preview.ui.shell.panels import AccountsPanel, PlaceholderPanel, SettingsPanel
+from game_preview.assets import get_asset_path
+from game_preview import config
+from game_preview.ui.shell.panels import AccountsPanel, PlaceholderPanel, SettingsPanel
 
 
 class MainShellWindow(QMainWindow):
@@ -46,7 +46,7 @@ class MainShellWindow(QMainWindow):
         self._restore_gui_state()
 
     def _build_ui(self) -> None:
-        self.setWindowTitle("BitCraft Preview")
+        self.setWindowTitle("Game Preview")
         self.resize(1180, 760)
 
         container = QWidget(self)
@@ -159,7 +159,7 @@ class MainShellWindow(QMainWindow):
 
         self.quick_exit_btn = QPushButton()
         self.quick_exit_btn.setObjectName("QuickActionButton")
-        self.quick_exit_btn.setToolTip("Exit BitCraft Preview completely")
+        self.quick_exit_btn.setToolTip("Exit Game Preview completely")
         self.quick_exit_btn.clicked.connect(self._request_app_quit)
 
         for btn in (self.quick_settings_btn, self.quick_setup_btn, self.quick_exit_btn):

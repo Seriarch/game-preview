@@ -2,9 +2,9 @@ from PySide6.QtWidgets import QWidget, QLabel, QVBoxLayout, QGraphicsDropShadowE
 from PySide6.QtCore import Qt, QPoint, QRect, Signal
 from PySide6.QtGui import QPainterPath, QRegion, QPainter, QColor
 import ctypes
-from bitcraft_preview.win32.dwm_thumbnail import register_thumbnail, update_thumbnail, unregister_thumbnail
-from bitcraft_preview.win32.activation import activate_window
-from bitcraft_preview.config import INLINE_LABEL, get_lock_overlay_tiles, get_preview_opacity, get_hover_zoom_enabled, get_hover_zoom_percent, get_preview_tile_width, get_preview_tile_height
+from game_preview.win32.dwm_thumbnail import register_thumbnail, update_thumbnail, unregister_thumbnail
+from game_preview.win32.activation import activate_window
+from game_preview.config import INLINE_LABEL, get_lock_overlay_tiles, get_preview_opacity, get_hover_zoom_enabled, get_hover_zoom_percent, get_preview_tile_width, get_preview_tile_height
 
 user32 = ctypes.windll.user32
 HWND_TOPMOST = -1

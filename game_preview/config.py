@@ -4,14 +4,14 @@ import logging
 import copy
 import sys
 
-from bitcraft_preview.version import get_app_version
-from bitcraft_preview.game_profile import (
+from game_preview.version import get_app_version
+from game_preview.game_profile import (
     DEFAULT_GAMES_CONFIG,
     active_profile_from_config,
     normalize_games_config,
 )
 
-logger = logging.getLogger("bitcraft_preview")
+logger = logging.getLogger("game_preview")
 APP_VERSION = get_app_version()
 
 # Default values
@@ -36,8 +36,8 @@ DEFAULT_CONFIG = {
     "SystemSettings": {
         "warning": "Do not change these unless you know what you are doing!",
         "refresh_interval_ms": 250,          # Needs Restart
-        "log_dir_name": "BitCraftPreview",
-        "log_file_name": "bitcraft_preview.log",
+        "log_dir_name": "GamePreview",
+        "log_file_name": "game_preview.log",
         "debug": False                        # Needs Restart
     },
     "native_mode": {
@@ -45,7 +45,7 @@ DEFAULT_CONFIG = {
         "setup_completed": False,
         "setup_date": "",
         "max_instances": 8,
-        "steam_instance_root": r"C:\BitcraftPreview\SteamInstances",
+        "steam_instance_root": r"C:\GamePreview\SteamInstances",
         "local_user_prefix": "multibox",
         "steam_root_policy": "central_root",
         "instances": [],
@@ -62,7 +62,7 @@ DEFAULT_CONFIG = {
         "enabled": True,
         "instances": [],
     },
-    # Which game to launch and preview. See bitcraft_preview/game_profile.py.
+    # Which game to launch and preview. See game_preview/game_profile.py.
     "games": copy.deepcopy(DEFAULT_GAMES_CONFIG),
     "gui": {
         "open_on_startup": True,
@@ -79,7 +79,7 @@ def _resolve_config_file_path() -> str:
             # Fallback: next to executable if LOCALAPPDATA unavailable (unlikely).
             base_dir = os.path.dirname(sys.executable)
         else:
-            base_dir = os.path.join(local_app_data, "BitCraftPreview")
+            base_dir = os.path.join(local_app_data, "GamePreview")
     else:
         # In dev, keep config at repository/workspace root.
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -221,8 +221,9 @@ def ensure_config_exists() -> bool:
 _current_config = load_config()
 
 # Expose constants for backward compatibility (some will be static per run)
-# Process name of the active game at startup. Prefer get_game_process_name() for live lookups.
-PROCESS_NAME = active_profile_from_config(_current_config).process_name
+# Process name of the active game at startup ("" if none). Prefer get_game_process_name() for live lookups.
+_startup_profile = active_profile_from_config(_current_config)
+PROCESS_NAME = _startup_profile.process_name if _startup_profile else ""
 REFRESH_INTERVAL_MS = _current_config["SystemSettings"]["refresh_interval_ms"]
 LOG_DIR_NAME = _current_config["SystemSettings"]["log_dir_name"]
 LOG_FILE_NAME = _current_config["SystemSettings"]["log_file_name"]
@@ -254,7 +255,9 @@ def get_preview_tile_height(): return max(60, int(load_config()["UserSettings"][
 
 
 def get_game_process_name() -> str:
-    return active_profile_from_config(load_config()).process_name
+    """Process name of the active game, or "" when no game is selected."""
+    profile = active_profile_from_config(load_config())
+    return profile.process_name if profile else ""
 
 
 def get_current_mode() -> str:

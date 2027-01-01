@@ -1,24 +1,22 @@
 import unittest
 
-from bitcraft_preview.game_profile import (
-    DEFAULT_PROFILE_KEY,
+from game_preview.game_profile import (
     GameProfileError,
     active_profile_from_config,
     list_profiles,
     make_profile_key,
     normalize_games_config,
     profile_from_dict,
+    watched_process_names,
 )
-from bitcraft_preview.win32.title_parse import parse_sandbox_name
+from game_preview.win32.title_parse import parse_sandbox_name
 
 
 class GameProfileTests(unittest.TestCase):
-    def test_missing_games_section_defaults_to_bitcraft(self) -> None:
-        profile = active_profile_from_config({})
-        self.assertEqual(profile.key, DEFAULT_PROFILE_KEY)
-        self.assertEqual(profile.steam_app_id, "3454650")
-        self.assertEqual(profile.process_name, "BitCraft.exe")
-        self.assertIn("-applaunch 3454650", profile.applaunch_args())
+    def test_no_game_is_built_in(self) -> None:
+        self.assertIsNone(active_profile_from_config({}))
+        self.assertEqual(list_profiles({}), [])
+        self.assertEqual(watched_process_names(None), {"steam.exe"})
 
     def test_custom_active_profile(self) -> None:
         cfg = {
@@ -42,13 +40,16 @@ class GameProfileTests(unittest.TestCase):
         self.assertEqual(profile.applaunch_args(), "-applaunch 570 -novid")
         self.assertFalse(profile.window_title_allowed("Other debug console"))
         self.assertTrue(profile.window_title_allowed("Other"))
-        # Built-in profile is always available alongside custom ones.
-        self.assertEqual({p.key for p in list_profiles(cfg)}, {"other", "bitcraft"})
+        self.assertEqual({p.key for p in list_profiles(cfg)}, {"other"})
 
     def test_unknown_active_key_falls_back(self) -> None:
         games, changed = normalize_games_config({"active": "nope", "profiles": {}})
         self.assertTrue(changed)
-        self.assertEqual(games["active"], DEFAULT_PROFILE_KEY)
+        self.assertEqual(games["active"], "")
+        one = {"name": "One", "steam_app_id": "1", "process_name": "one.exe"}
+        games, changed = normalize_games_config({"active": "nope", "profiles": {"one": one}})
+        self.assertTrue(changed)
+        self.assertEqual(games["active"], "one")
 
     def test_normalize_is_stable(self) -> None:
         games, _ = normalize_games_config(None)
@@ -73,7 +74,7 @@ class GameProfileTests(unittest.TestCase):
         self.assertEqual(make_profile_key(""), "game")
 
     def test_sandboxie_title_parsing_is_game_agnostic(self) -> None:
-        self.assertEqual(parse_sandbox_name("[#] [Box1] BitCraft [#]"), "Box1")
+        self.assertEqual(parse_sandbox_name("[#] [Box1] Some Game [#]"), "Box1")
         self.assertEqual(parse_sandbox_name("[#] [Alt 2] Some Other Game [#]"), "Alt 2")
         self.assertIsNone(parse_sandbox_name("Some Other Game"))
 

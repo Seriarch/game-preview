@@ -7,7 +7,7 @@ import sys
 
 
 def get_asset_path(*parts: str) -> str:
-    """Return absolute path to an asset under bitcraft_preview/assets."""
+    """Return absolute path to an asset under game_preview/assets."""
     if getattr(sys, "frozen", False):
         base_path = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
         return os.path.join(base_path, "assets", *parts)

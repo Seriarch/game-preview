@@ -4,7 +4,7 @@ import logging
 
 user32 = ctypes.windll.user32
 kernel32 = ctypes.windll.kernel32
-logger = logging.getLogger("bitcraft_preview")
+logger = logging.getLogger("game_preview")
 
 SW_RESTORE = 9
 SW_SHOW = 5

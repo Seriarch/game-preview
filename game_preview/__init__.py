@@ -1,4 +1,4 @@
-"""BitCraft Preview package."""
+"""Game Preview package."""
 
 from .version import get_app_version
 

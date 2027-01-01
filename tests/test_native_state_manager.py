@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from bitcraft_preview import config
-from bitcraft_preview.native.state_manager import NativeModeStateManager
+from game_preview import config
+from game_preview.native.state_manager import NativeModeStateManager
 
 
 class NativeStateManagerTests(unittest.TestCase):
@@ -24,26 +24,26 @@ class NativeStateManagerTests(unittest.TestCase):
         self.assertIn("native_mode", cfg)
         self.assertIn("sandboxie_mode", cfg)
         self.assertEqual(cfg["mode"], "sandboxie")
-        self.assertEqual(cfg["native_mode"]["steam_instance_root"], r"C:\BitcraftPreview\SteamInstances")
+        self.assertEqual(cfg["native_mode"]["steam_instance_root"], r"C:\GamePreview\SteamInstances")
 
     def test_upsert_and_decrypt_password_roundtrip(self) -> None:
         manager = NativeModeStateManager()
 
-        with patch("bitcraft_preview.native.state_manager.protect_text", return_value="ENC123") as protect:
+        with patch("game_preview.native.state_manager.protect_text", return_value="ENC123") as protect:
             instance = manager.upsert_instance(
                 instance_id="steam1",
-                local_username="bitcraft1",
+                local_username="multibox1",
                 plain_password="secret-pass",
-                steam_exe_path=r"C:\BitcraftPreview\SteamInstances\Steam1\steam.exe",
-                instance_root=r"C:\BitcraftPreview\SteamInstances\Steam1",
-                steamapps_link_path=r"C:\BitcraftPreview\SteamInstances\Steam1\steamapps",
+                steam_exe_path=r"C:\GamePreview\SteamInstances\Steam1\steam.exe",
+                instance_root=r"C:\GamePreview\SteamInstances\Steam1",
+                steamapps_link_path=r"C:\GamePreview\SteamInstances\Steam1\steamapps",
                 steamapps_link_target=r"D:\SteamLibrary\steamapps",
             )
 
         protect.assert_called_once()
         self.assertEqual(instance.instance_id, "steam1")
 
-        with patch("bitcraft_preview.native.state_manager.unprotect_text", return_value="secret-pass") as unprotect:
+        with patch("game_preview.native.state_manager.unprotect_text", return_value="secret-pass") as unprotect:
             plain = manager.get_plain_password("steam1")
 
         self.assertEqual(plain, "secret-pass")
@@ -51,29 +51,29 @@ class NativeStateManagerTests(unittest.TestCase):
 
     def test_get_instance_by_username(self) -> None:
         manager = NativeModeStateManager()
-        with patch("bitcraft_preview.native.state_manager.protect_text", return_value="ENC"):
+        with patch("game_preview.native.state_manager.protect_text", return_value="ENC"):
             manager.upsert_instance(
                 instance_id="steam2",
-                local_username="bitcraft2",
+                local_username="multibox2",
                 plain_password="pw",
-                steam_exe_path=r"C:\BitcraftPreview\SteamInstances\Steam2\steam.exe",
+                steam_exe_path=r"C:\GamePreview\SteamInstances\Steam2\steam.exe",
             )
 
         by_id = manager.get_instance("steam2")
-        by_user = manager.get_instance_by_username("BITCRAFT2")
+        by_user = manager.get_instance_by_username("MULTIBOX2")
         self.assertIsNotNone(by_id)
         self.assertIsNotNone(by_user)
         self.assertEqual(by_id.instance_id, "steam2")
-        self.assertEqual(by_user.local_username, "bitcraft2")
+        self.assertEqual(by_user.local_username, "multibox2")
 
     def test_remove_instance(self) -> None:
         manager = NativeModeStateManager()
-        with patch("bitcraft_preview.native.state_manager.protect_text", return_value="ENC"):
+        with patch("game_preview.native.state_manager.protect_text", return_value="ENC"):
             manager.upsert_instance(
                 instance_id="steam3",
-                local_username="bitcraft3",
+                local_username="multibox3",
                 plain_password="pw",
-                steam_exe_path=r"C:\BitcraftPreview\SteamInstances\Steam3\steam.exe",
+                steam_exe_path=r"C:\GamePreview\SteamInstances\Steam3\steam.exe",
             )
 
         removed = manager.remove_instance("steam3")
@@ -84,10 +84,10 @@ class NativeStateManagerTests(unittest.TestCase):
 
     def test_upsert_allows_clearing_overlay_and_entity(self) -> None:
         manager = NativeModeStateManager()
-        with patch("bitcraft_preview.native.state_manager.protect_text", return_value="ENC"):
+        with patch("game_preview.native.state_manager.protect_text", return_value="ENC"):
             manager.upsert_instance(
                 instance_id="steam4",
-                local_username="bitcraft4",
+                local_username="multibox4",
                 plain_password="pw",
                 entity_id="entity-123",
                 overlay_nickname="Main",
@@ -95,7 +95,7 @@ class NativeStateManagerTests(unittest.TestCase):
 
         manager.upsert_instance(
             instance_id="steam4",
-            local_username="bitcraft4",
+            local_username="multibox4",
             entity_id="",
             overlay_nickname="",
             status=None,
@@ -108,10 +108,10 @@ class NativeStateManagerTests(unittest.TestCase):
 
     def test_upsert_preserves_metadata_when_none(self) -> None:
         manager = NativeModeStateManager()
-        with patch("bitcraft_preview.native.state_manager.protect_text", return_value="ENC"):
+        with patch("game_preview.native.state_manager.protect_text", return_value="ENC"):
             manager.upsert_instance(
                 instance_id="steam5",
-                local_username="bitcraft5",
+                local_username="multibox5",
                 plain_password="pw",
                 entity_id="entity-abc",
                 overlay_nickname="Alt",
@@ -119,7 +119,7 @@ class NativeStateManagerTests(unittest.TestCase):
 
         manager.upsert_instance(
             instance_id="steam5",
-            local_username="bitcraft5",
+            local_username="multibox5",
             entity_id=None,
             overlay_nickname=None,
             status=None,
@@ -132,10 +132,10 @@ class NativeStateManagerTests(unittest.TestCase):
 
     def test_upsert_persists_tile_position(self) -> None:
         manager = NativeModeStateManager()
-        with patch("bitcraft_preview.native.state_manager.protect_text", return_value="ENC"):
+        with patch("game_preview.native.state_manager.protect_text", return_value="ENC"):
             manager.upsert_instance(
                 instance_id="steam6",
-                local_username="bitcraft6",
+                local_username="multibox6",
                 plain_password="pw",
                 tile_position_x=345,
                 tile_position_y=678,
@@ -148,10 +148,10 @@ class NativeStateManagerTests(unittest.TestCase):
 
     def test_upsert_preserves_tile_position_when_none(self) -> None:
         manager = NativeModeStateManager()
-        with patch("bitcraft_preview.native.state_manager.protect_text", return_value="ENC"):
+        with patch("game_preview.native.state_manager.protect_text", return_value="ENC"):
             manager.upsert_instance(
                 instance_id="steam7",
-                local_username="bitcraft7",
+                local_username="multibox7",
                 plain_password="pw",
                 tile_position_x=111,
                 tile_position_y=222,
@@ -159,7 +159,7 @@ class NativeStateManagerTests(unittest.TestCase):
 
         manager.upsert_instance(
             instance_id="steam7",
-            local_username="bitcraft7",
+            local_username="multibox7",
             tile_position_x=None,
             tile_position_y=None,
             status=None,

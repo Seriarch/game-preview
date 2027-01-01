@@ -14,10 +14,10 @@ import urllib.request
 
 from PySide6.QtCore import QThread, Signal
 
-from bitcraft_preview.version import get_app_version
+from game_preview.version import get_app_version
 
-GITHUB_API_URL = "https://api.github.com/repos/osnium/bitcraft-preview/releases/latest"
-GITHUB_RELEASES_PAGE = "https://github.com/osnium/bitcraft-preview/releases"
+GITHUB_API_URL = "https://api.github.com/repos/Seriarch/game-preview/releases/latest"
+GITHUB_RELEASES_PAGE = "https://github.com/Seriarch/game-preview/releases"
 
 _log = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ class UpdateChecker(QThread):
         try:
             req = urllib.request.Request(
                 GITHUB_API_URL,
-                headers={"Accept": "application/vnd.github+json", "User-Agent": "bitcraft-preview-update-checker"},
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "game-preview-update-checker"},
             )
             with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read().decode())

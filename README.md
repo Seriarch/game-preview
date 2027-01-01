@@ -1,36 +1,43 @@
-# BitCraft Preview (any-game edition)
-
-> This is a modified copy of [BitCraft Preview](https://github.com/KaiEKum/bitcraft-preview) by KaiEKum, used under its MIT license (see `LICENSE`).
-> The change in this copy: the game is no longer hard-coded. You pick a **game profile** (Steam app id, process name, window filters), so the same multibox setup works for any Steam game, not only BitCraft. See [Using another game](#using-another-game).
+# Game Preview
 
 <img src="preview.gif" alt="Preview" width="50%" loop="infinite" />
 
-BitCraft Preview is a Windows-only utility that shows live DWM previews of multiple BitCraft clients and lets you switch between them from lightweight overlay tiles.
+Game Preview is a Windows-only utility for running several copies of a Steam game on one PC, each signed in to its own Steam account. It shows live previews of every game window as small overlay tiles, and you click a tile (or press a hotkey) to switch to that window.
+
+It works with any Steam game: you add the game once by its Steam app id and exe name, and the app launches, finds and previews that game's windows.
+
+Based on [BitCraft Preview](https://github.com/KaiEKum/bitcraft-preview) by KaiEKum, used under the MIT license. The original copyright notice is kept in `LICENSE`.
 
 The project supports two modes:
 
-- Native Mode: run multiple BitCraft instances without Sandboxie using BitCraft Preview's native solution. It manages accounts cleanly and provides better stability and comfort than the Sandboxie workflow.
-- Sandboxie Mode: for users who do not want to use the native solution and only want the live preview overlay for existing Sandboxie clients.
+- Native Mode: run multiple game instances without Sandboxie. The app creates and manages a local Windows account and a Steam folder for each instance.
+- Sandboxie Mode: for users who already run the game through Sandboxie Plus and only want the live preview overlay.
 
 ## Overview
 
-BitCraft Preview uses the Windows Desktop Window Manager thumbnail API instead of full screen capture, which keeps previews fast and relatively low overhead.
+Game Preview uses the Windows Desktop Window Manager thumbnail API instead of full screen capture, which keeps previews fast and relatively low overhead.
 
-Native Mode is the intended day-to-day setup now. Each configured instance maps to its own local Windows user such as `bitcraft1` and its own Steam launcher copy under `C:\BitcraftPreview\SteamInstances`. The tray then becomes the control surface for launching and managing those instances.
+Native Mode is the main setup. Each configured instance maps to its own local Windows user such as `multibox1` and its own Steam launcher copy under `C:\GamePreview\SteamInstances`. The tray and the GUI are the control surface for launching and managing those instances.
 
-Sandboxie Mode still works if you already run BitCraft through Sandboxie Plus, but it is now the secondary path and mainly meant for preview-only usage.
-
+Sandboxie Mode still works if you already run the game through Sandboxie Plus, but it is the secondary path and mainly meant for preview-only use.
 
 ## Features
 
+- Works with any Steam game through game profiles.
 - Multiboxing without Sandboxie through the app's native account and launch management.
-- **New: Graphical user interface** manage your accounts and settings directly inside the App
-- **New: Update notifier** receive an in app notification once an update releases
-- Live DWM preview overlays for BitCraft clients.
+- Graphical user interface to manage accounts, games and settings.
+- Update notifier for new releases.
+- Live DWM preview overlays for each game window.
 - Click-to-focus switching.
-- Optional hotkey-based switching between BitCraft clients.
-- Optional hiding of the active client's overlay.
-- Native per-instance labels via `overlay_nickname`.
+- Optional hotkey-based switching between game windows.
+- Optional hiding of the active window's overlay.
+- Per-instance labels via `overlay_nickname`.
+
+## Fair use and game rules
+
+Game Preview only starts Steam and the game for each account, shows previews of the game windows, and brings a window to the front when you click its tile or press the switch hotkey. It reads no game memory and sends no gameplay input: it never plays, clicks or types inside a game for you. To bring a window to the front, Windows sometimes refuses a plain focus request, and then the app briefly taps the Alt key once, which is a standard way to let a program switch the active window.
+
+Whether running several accounts is allowed is up to each game's rules, and it's your responsibility to follow them. Some games allow multiboxing as long as every action on every account is done by you by hand, and forbid scripting or automating account actions. Others forbid more than one client. Check the game's terms before you use this tool with it.
 
 ## Modes
 
@@ -49,11 +56,11 @@ It provides:
 
 ### Sandboxie Mode
 
-Sandboxie Mode remains available for users who already run BitCraft inside Sandboxie Plus.
+Sandboxie Mode remains available for users who already run the game inside Sandboxie Plus.
 
 It provides:
 
-- Discovery of BitCraft windows from Sandboxie sessions.
+- Discovery of the game's windows from Sandboxie sessions.
 - Sandbox-name labels parsed from window titles.
 - Overlay previews for those windows.
 
@@ -64,41 +71,44 @@ It does not provision accounts, manage Steam roots, or act as the primary launch
 1. Go to the [Releases](../../releases) page.
 2. Download the latest packaged build.
 3. Extract it.
-4. Run `BitCraftPreview.exe`.
+4. Run `GamePreview.exe`.
 
 ## Quick Start
 
 ### Recommended Setup: Native Mode
 
-Native setup requires **Administrator privileges** because it provisions and manages local Windows user accounts, normal usage does not require those priviliges.
+Native setup requires **Administrator privileges** because it provisions and manages local Windows user accounts. Normal use does not require those privileges.
 
+1. Launch Game Preview.
 
-1. Launch BitCraft Preview.
+2. Add your game in Settings > Game (see [Adding a game](#adding-a-game)).
 
-2. Open the tray icon and run native setup.
+3. Open the tray icon and run native setup.
 
-3. Use the `Native Accounts` menu for daily usage.
+4. Use the `Native Accounts` menu or the Accounts panel for daily use.
 
-4. For each configured instance, the first tray action adapts automatically:
+5. For each configured instance, the first action adapts automatically:
 
-- `Launch` when no `steam.exe` or `BitCraft.exe` is running for that native user.
+- `Launch` when neither `steam.exe` nor the game's exe is running for that native user.
 - `Restart` when the instance is already running.
 
-5. If needed, use `Open Account Chooser` from the tray for a specific native instance.
+6. If needed, use `Open Account Chooser` from the tray for a specific native instance to sign that copy of Steam in to its account.
 
 ### Optional Setup: Sandboxie Mode
 
-If you are still running clients under Sandboxie Plus, just launch BitCraft Preview and let it discover the windows. In that mode, it serves as a preview overlay rather than a managed launcher.
+If you run clients under Sandboxie Plus, add your game in Settings > Game, then launch Game Preview and let it discover the windows. In that mode, it serves as a preview overlay rather than a managed launcher.
 
-## Using another game
+## Adding a game
 
-The active game comes from a game profile in `config.json`. BitCraft is built in and stays the default, so nothing changes until you pick another game.
+No game is built in. Until you add one, the app finds no windows and native setup asks you to add a game first.
 
-**From the GUI:** open Settings, then the **Game** section. Pick a game in **Active game**, or press **Add game...** and fill in:
+**From the GUI:** open Settings, then the **Game** section. Press **Add game...** and fill in:
 
 - **Steam app id**: the number in the game's store address, `store.steampowered.com/app/<id>`.
 - **Process name**: the exe that owns the game window, as Task Manager shows it (for example `MyGame-Win64-Shipping.exe`).
 - Optional: the exe's path inside the install folder, extra launch arguments, and text the window title must contain.
+
+You can add several games and switch between them in **Active game**.
 
 **From `config.json`:**
 
@@ -106,7 +116,6 @@ The active game comes from a game profile in `config.json`. BitCraft is built in
 "games": {
     "active": "my-game",
     "profiles": {
-        "bitcraft": { "...": "built in" },
         "my-game": {
             "name": "My Game",
             "steam_app_id": "123456",
@@ -121,30 +130,32 @@ The active game comes from a game profile in `config.json`. BitCraft is built in
 }
 ```
 
+`window_title_excludes` skips extra windows the game's exe opens, such as a mod loader console.
+
 Notes:
 
 - Native accounts (local Windows users and Steam folders) are not tied to a game. If the new game lives in a different Steam library folder than the last one, run **Native Setup** again as Administrator so each account's `steamapps` link points at that library.
-- New native accounts are named from `native_mode.local_user_prefix` (default `multibox`, giving `multibox1`, `multibox2`, ...). Accounts that already exist, such as `bitcraft1` from an upstream install, keep their names.
-- Some games can't be multiboxed this way: games whose anti-cheat bans or blocks multiple clients, games that use their own launcher instead of starting straight from Steam, and games that refuse a second copy on the same PC (often with a named mutex). Check each game's rules on multiboxing before you use it.
+- New native accounts are named from `native_mode.local_user_prefix` (default `multibox`, giving `multibox1`, `multibox2`, ...). Accounts that already exist keep their names.
+- Some games can't be multiboxed this way: games whose anti-cheat blocks multiple clients, games that use their own launcher instead of starting straight from Steam, and games that refuse a second copy on the same PC.
 
 ## Tray Menu
 
-The tray icon is the main control surface. (Till GUI is fully done)
+The tray icon is the main control surface. (the GUI covers most of it too)
 
 - `Native Accounts`: per-instance launch or restart, account chooser, kill, entity ID, and overlay label management.
 - `Launch All (Not Running)`: launches all configured native instances that are not already running.
-- `Kill All Instances`: force-kills Steam and BitCraft across all configured native users.
+- `Kill All Instances`: force-kills Steam and the game across all configured native users.
 - `Native Setup...` and `Native Cleanup...`: setup or remove app-managed native artifacts. (Requires running as admin)
 
 To exit, right-click the tray icon and choose `Quit`.
 
 ## Configuration
 
-BitCraft Preview creates `config.json` automatically.
+Game Preview creates `config.json` automatically.
 
 Packaged builds store config here:
 
-- `%LOCALAPPDATA%\BitCraftPreview\config.json`
+- `%LOCALAPPDATA%\GamePreview\config.json`
 
 Development runs store config here:
 
@@ -172,7 +183,7 @@ Example:
             "enabled": true,
             "setup_completed": true,
             "max_instances": 3,
-            "steam_instance_root": "C:\\BitcraftPreview\\SteamInstances",
+            "steam_instance_root": "C:\\GamePreview\\SteamInstances",
             "instances": []
       },
       "sandboxie_mode": {
@@ -194,12 +205,12 @@ Example:
       "instances": [
          {
             "instance_id": "steam1",
-            "local_username": "bitcraft1",
+            "local_username": "multibox1",
             "overlay_nickname": "Main"
          },
          {
             "instance_id": "steam2",
-            "local_username": "bitcraft2",
+            "local_username": "multibox2",
             "overlay_nickname": "Alt"
          }
       ]
@@ -211,26 +222,26 @@ These labels can also be changed directly from the tray menu.
 
 ## Troubleshooting
 
-- No windows found: verify that the BitCraft process is still named `BitCraft.exe`.
+- No windows found: check that a game is selected in Settings > Game and that its process name matches the exe Task Manager shows for the game window.
 - Blank or black thumbnails: DWM thumbnails can fail in some fullscreen or overlay-heavy configurations. Borderless or windowed mode is usually more reliable.
-- Native restart still leaves stale profile folders: check `%LOCALAPPDATA%\BitCraftPreview\bitcraft_preview.log` for profile-unload wait warnings.
-- Native launch fails with `[WinError 1327] Account restrictions are preventing this user from signing in`: run `Native Repair...` from the tray tools menu as Administrator. Repair resets app-managed `bitcraft1`, `bitcraft2`, ... passwords, marks them as non-expiring, and updates encrypted config. This usually means the local Windows password policy expired the managed account passwords.
-- Tray shows `Restart` instead of `Launch`: BitCraft Preview detected `steam.exe` or `BitCraft.exe` already running for that native account.
-- Migrating from older builds: if you previously had a `config.json` next to the executable, move it to `%LOCALAPPDATA%\BitCraftPreview\config.json`.
+- Native restart still leaves stale profile folders: check `%LOCALAPPDATA%\GamePreview\game_preview.log` for profile-unload wait warnings.
+- Native launch fails with `[WinError 1327] Account restrictions are preventing this user from signing in`: run `Native Repair...` from the tray tools menu as Administrator. Repair resets app-managed `multibox1`, `multibox2`, ... passwords, marks them as non-expiring, and updates encrypted config. This usually means the local Windows password policy expired the managed account passwords.
+- Tray shows `Restart` instead of `Launch`: Game Preview detected `steam.exe` or the game's exe already running for that native account.
+- Migrating from older builds: if you previously had a `config.json` next to the executable, move it to `%LOCALAPPDATA%\GamePreview\config.json`.
 
 ## Uninstall
 
 If you want to remove the native setup cleanly, use the tray's native cleanup action before deleting the app files.
 
-After cleanup, also check `C:\Users` for leftover native user profile folders such as `bitcraft1`, `bitcraft2`, or suffixed folders like `bitcraft1.PCNAME`. Windows sometimes keeps those behind even after account cleanup, so they may need to be deleted manually.
+After cleanup, also check `C:\Users` for leftover native user profile folders such as `multibox1`, `multibox2`, or suffixed folders like `multibox1.PCNAME`. Windows sometimes keeps those behind even after account cleanup, so they may need to be deleted manually.
 
 ## Local Development
 
 1. Clone the repository:
 
 ```powershell
-git clone https://github.com/osnium/bitcraft-preview.git
-cd bitcraft-preview
+git clone https://github.com/Seriarch/game-preview.git
+cd game-preview
 ```
 
 2. Create a virtual environment:
@@ -253,10 +264,10 @@ PyInstaller is used for packaged Windows builds.
 Example:
 
 ```powershell
-pyinstaller.exe .\BitCraftPreview.spec --noconfirm
+pyinstaller.exe .\GamePreview.spec --noconfirm
 ```
 
-The packaged output is written to `dist\BitCraftPreview\`.
+The packaged output is written to `dist\GamePreview\`.
 
 ## Versioning
 
