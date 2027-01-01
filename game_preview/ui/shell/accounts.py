@@ -25,7 +25,6 @@ class AccountRowState:
     instance_id: str
     local_username: str
     display_name: str
-    entity_id: str
     is_running: bool
     game_key: str = ""
 
@@ -63,11 +62,7 @@ def resolve_account_display_name(instance: NativeInstance) -> str:
 
 
 def resolve_account_subtitle(instance: NativeInstance) -> str:
-    parts = [instance.instance_id]
-    entity_id = (instance.entity_id or "").strip()
-    if entity_id:
-        parts.append(f"Entity: {entity_id}")
-    return " | ".join(parts)
+    return instance.instance_id
 
 
 def resolve_bulk_launch_targets(all_instance_ids: list[str], selected_ids: set[str]) -> list[str]:
@@ -76,13 +71,12 @@ def resolve_bulk_launch_targets(all_instance_ids: list[str], selected_ids: set[s
     return [instance_id for instance_id in all_instance_ids if instance_id in selected_ids]
 
 
-def build_instance_update_payload(instance: NativeInstance, nickname: str, entity_id: str) -> dict[str, str | int | None]:
+def build_instance_update_payload(instance: NativeInstance, nickname: str) -> dict[str, str | int | None]:
     return {
         "instance_id": instance.instance_id,
         "local_username": instance.local_username,
         "plain_password": None,
         "steam_account_name": instance.steam_account_name,
-        "entity_id": entity_id.strip(),
         "overlay_nickname": nickname.strip(),
         "local_user_sid": instance.local_user_sid,
         "instance_root": instance.instance_root,
@@ -99,7 +93,7 @@ class AccountRowWidget(QFrame):
     row_clicked = Signal(str, bool)
     primary_requested = Signal(str)
     kill_requested = Signal(str)
-    metadata_submitted = Signal(str, str, str)
+    metadata_submitted = Signal(str, str)
     chooser_requested = Signal(str)
     game_selected = Signal(str, str)
 
@@ -222,9 +216,6 @@ class AccountRowWidget(QFrame):
         self.nickname_edit.setPlaceholderText("Nickname")
         editor_layout.addWidget(self.nickname_edit)
 
-        self.entity_id_edit = QLineEdit(self.editor_frame)
-        self.entity_id_edit.setPlaceholderText("Entity ID")
-        editor_layout.addWidget(self.entity_id_edit)
 
         editor_actions = QHBoxLayout()
         editor_actions.setContentsMargins(0, 0, 0, 0)
@@ -257,11 +248,7 @@ class AccountRowWidget(QFrame):
         self._row_state = row_state
         self.status_label.setPixmap(self._status_icon.pixmap(12, 12))
         self.display_label.setText(row_state.display_name)
-        subtitle = row_state.instance_id
-        entity_id = row_state.entity_id.strip()
-        if entity_id:
-            subtitle = f"{subtitle} | Entity: {entity_id}"
-        self.subtitle_label.setText(subtitle)
+        self.subtitle_label.setText(row_state.instance_id)
 
         if row_state.is_running:
             self.primary_button.setIcon(self._restart_icon)
@@ -274,7 +261,6 @@ class AccountRowWidget(QFrame):
         self.kill_button.setToolTip("Kill account")
         self.kill_button.setIconSize(QSize(18, 18))
         self.nickname_edit.setText(row_state.display_name if row_state.display_name != row_state.instance_id else "")
-        self.entity_id_edit.setText(row_state.entity_id)
         self._updating_game_combo = True
         index = self.game_combo.findData(row_state.game_key or "")
         if index < 0:
@@ -352,12 +338,8 @@ class AccountRowWidget(QFrame):
         self._editor_height_anim.start()
         self._editor_opacity_anim.start()
 
-        if focus_field == "entity_id":
-            self.entity_id_edit.setFocus()
-            self.entity_id_edit.selectAll()
-        else:
-            self.nickname_edit.setFocus()
-            self.nickname_edit.selectAll()
+        self.nickname_edit.setFocus()
+        self.nickname_edit.selectAll()
 
     def hide_editor(self) -> None:
         self._editor_height_anim.stop()
@@ -401,5 +383,5 @@ class AccountRowWidget(QFrame):
             self.chooser_requested.emit(self.instance_id)
 
     def _submit_metadata(self) -> None:
-        self.metadata_submitted.emit(self.instance_id, self.nickname_edit.text(), self.entity_id_edit.text())
+        self.metadata_submitted.emit(self.instance_id, self.nickname_edit.text())
         self.hide_editor()

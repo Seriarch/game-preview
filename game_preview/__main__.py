@@ -317,7 +317,7 @@ def main():
         logger.error("%s: %s", title, e)
         QMessageBox.critical(None, title, str(e))
 
-    def _update_instance_metadata(instance_id: str, *, entity_id: str | None = None, overlay_nickname: str | None = None) -> None:
+    def _update_instance_metadata(instance_id: str, *, overlay_nickname: str | None = None) -> None:
         state = NativeModeStateManager()
         instance = state.get_instance(instance_id)
         if instance is None:
@@ -326,33 +326,9 @@ def main():
         state.upsert_instance(
             instance_id=instance.instance_id,
             local_username=instance.local_username,
-            entity_id=entity_id,
             overlay_nickname=overlay_nickname,
             status=instance.status,
         )
-
-    def _set_entity_id_from_tray(instance_id: str) -> None:
-        state = NativeModeStateManager()
-        instance = state.get_instance(instance_id)
-        if instance is None:
-            QMessageBox.critical(None, "Native Account Error", f"Unknown native instance: {instance_id}")
-            return
-
-        value, ok = QInputDialog.getText(
-            None,
-            "Set Entity ID",
-            f"Enter Entity ID for {instance.instance_id} ({instance.local_username})\nLeave blank to clear:",
-            text=instance.entity_id,
-        )
-        if not ok:
-            return
-
-        try:
-            _update_instance_metadata(instance.instance_id, entity_id=value.strip(), overlay_nickname=None)
-            logger.info("Updated entity_id for %s", instance.instance_id)
-            _refresh_overlay_and_tray_labels()
-        except Exception as e:
-            _show_native_action_error("Set Entity ID Error", e)
 
     def _set_overlay_name_from_tray(instance_id: str) -> None:
         state = NativeModeStateManager()
@@ -371,7 +347,7 @@ def main():
             return
 
         try:
-            _update_instance_metadata(instance.instance_id, entity_id=None, overlay_nickname=value.strip())
+            _update_instance_metadata(instance.instance_id, overlay_nickname=value.strip())
             logger.info("Updated overlay_nickname for %s", instance.instance_id)
             _refresh_overlay_and_tray_labels()
         except Exception as e:
@@ -539,10 +515,6 @@ def main():
             account_menu.addAction(kill_action)
 
             account_menu.addSeparator()
-
-            set_entity_id_action = QAction("Set Entity ID...", app)
-            set_entity_id_action.triggered.connect(lambda _checked=False, instance_id=instance.instance_id: _set_entity_id_from_tray(instance_id))
-            account_menu.addAction(set_entity_id_action)
 
             set_overlay_name_action = QAction("Set Overlay Name...", app)
             set_overlay_name_action.triggered.connect(lambda _checked=False, instance_id=instance.instance_id: _set_overlay_name_from_tray(instance_id))

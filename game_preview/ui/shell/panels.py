@@ -552,7 +552,7 @@ class AccountsPanel(QWidget):
         toolbar = QHBoxLayout()
         edit_hint = QLabel("Tip: Right-click an account -> Edit to rename it")
         edit_hint.setObjectName("MutedText")
-        edit_hint.setToolTip("Right-click any account row and choose Edit to update nickname and entity ID.")
+        edit_hint.setToolTip("Right-click any account row and choose Edit to change its nickname.")
         toolbar.addWidget(edit_hint)
         toolbar.addStretch(1)
         root.addLayout(toolbar)
@@ -662,7 +662,6 @@ class AccountsPanel(QWidget):
             instance_id=instance.instance_id,
             local_username=instance.local_username,
             display_name=resolve_account_display_name(instance),
-            entity_id=instance.entity_id,
             is_running=self._is_instance_running(instance, running_processes_by_user),
             game_key=getattr(instance, "game_key", "") or "",
         )
@@ -969,12 +968,12 @@ class AccountsPanel(QWidget):
         elif processed:
             self._set_feedback("")
 
-    def _handle_metadata_submitted(self, instance_id: str, nickname: str, entity_id: str) -> None:
+    def _handle_metadata_submitted(self, instance_id: str, nickname: str) -> None:
         instance = self._state.get_instance(instance_id)
         if instance is None:
             self._set_feedback(f"Unknown account: {instance_id}", error=True)
             return
-        payload = build_instance_update_payload(instance, nickname, entity_id)
+        payload = build_instance_update_payload(instance, nickname)
         self._state.upsert_instance(**payload)
         self.refresh_data()
         self._set_feedback("Account metadata updated.")
@@ -1049,7 +1048,6 @@ class AccountsPanel(QWidget):
                     instance_id=inst.instance_id,
                     local_username=inst.local_username,
                     display_name=resolve_account_display_name(inst),
-                    entity_id=inst.entity_id,
                     is_running=self._is_instance_running(inst, running_processes_by_user),
                     game_key=getattr(inst, "game_key", "") or "",
                 )

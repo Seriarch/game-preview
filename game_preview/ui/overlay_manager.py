@@ -175,7 +175,6 @@ class OverlayManager:
             local_username=instance.local_username,
             plain_password=None,
             steam_account_name=instance.steam_account_name,
-            entity_id=instance.entity_id,
             overlay_nickname=instance.overlay_nickname,
             local_user_sid=instance.local_user_sid,
             instance_root=instance.instance_root,
