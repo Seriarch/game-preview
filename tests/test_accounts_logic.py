@@ -45,7 +45,6 @@ class AccountsLogicTests(unittest.TestCase):
             local_username="multibox2",
             local_user_sid="S-1-5-21-test",
             steam_account_name="test-account",
-            entity_id="old-entity",
             overlay_nickname="Old Name",
             instance_root=r"C:\GamePreview\SteamInstances\Steam2",
             steam_exe_path=r"C:\GamePreview\SteamInstances\Steam2\steam.exe",
@@ -56,13 +55,13 @@ class AccountsLogicTests(unittest.TestCase):
             status="ready",
         )
 
-        payload = build_instance_update_payload(instance, "New Name", "new-entity")
+        payload = build_instance_update_payload(instance, "New Name")
 
         self.assertEqual(payload["instance_id"], "steam2")
         self.assertEqual(payload["local_username"], "multibox2")
         self.assertIsNone(payload["plain_password"])
         self.assertEqual(payload["overlay_nickname"], "New Name")
-        self.assertEqual(payload["entity_id"], "new-entity")
+        self.assertNotIn("entity_id", payload)
         self.assertEqual(payload["steam_exe_path"], instance.steam_exe_path)
         self.assertEqual(payload["steamapps_link_target"], instance.steamapps_link_target)
         self.assertEqual(payload["tile_position_x"], 900)

@@ -11,9 +11,8 @@ from datetime import datetime, timezone
 
 from .local_user_manager import LocalUserManager
 from .state_manager import NativeModeStateManager, ReconcileSummary
-from game_preview.game_profile import NO_GAME_MESSAGE, GameProfile, get_active_profile
 
-from .steam_locator import find_game_install, get_primary_steam_path
+from .steam_locator import get_primary_steam_path
 
 
 class NativeSetupError(RuntimeError):
@@ -61,11 +60,9 @@ class NativeSetupService:
         self,
         state: NativeModeStateManager | None = None,
         user_manager: LocalUserManager | None = None,
-        profile: GameProfile | None = None,
     ) -> None:
         self._state = state or NativeModeStateManager()
         self._users = user_manager or LocalUserManager()
-        self._profile = profile
 
     @staticmethod
     def _instance_id(index: int) -> str:
@@ -155,17 +152,16 @@ class NativeSetupService:
         os.makedirs(base_root, exist_ok=True)
 
         user_prefix = str(native_cfg.get("local_user_prefix", "multibox") or "multibox")
-        profile = self._profile or get_active_profile()
-        if profile is None:
-            raise NativeSetupError(NO_GAME_MESSAGE)
 
         steam_root = get_primary_steam_path()
-        install = find_game_install(steam_root, profile)
         steam_exe_source = os.path.join(steam_root, "steam.exe")
         if not os.path.isfile(steam_exe_source):
             raise NativeSetupError(f"steam.exe not found at expected path: {steam_exe_source}")
 
-        steamapps_target = os.path.join(install.library_path, "steamapps")
+        # Accounts are set up before any game is picked, so each account's steamapps
+        # folder links to one Steam library: the one chosen in Setup, or Steam's own.
+        library_root = str(native_cfg.get("steam_library_path", "") or "").strip() or steam_root
+        steamapps_target = os.path.join(os.path.normpath(library_root), "steamapps")
         if not os.path.isdir(steamapps_target):
             raise NativeSetupError(f"Steam library steamapps directory missing: {steamapps_target}")
 

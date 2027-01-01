@@ -25,7 +25,8 @@ Sandboxie Mode still works if you already run the game through Sandboxie Plus, b
 
 - Works with any Steam game through game profiles.
 - Multiboxing without Sandboxie through the app's native account and launch management.
-- Graphical user interface to manage accounts, games and settings.
+- Everything in one window: Setup, Accounts and Settings panels.
+- Each account can play a different game, or run Steam only.
 - Update notifier for new releases.
 - Live DWM preview overlays for each game window.
 - Click-to-focus switching.
@@ -68,49 +69,44 @@ It does not provision accounts, manage Steam roots, or act as the primary launch
 
 ## Installation
 
-1. Go to the [Releases](../../releases) page.
-2. Download the latest packaged build.
-3. Extract it.
-4. Run `GamePreview.exe`.
+1. Open the repository's **Actions** tab and pick the latest green **Build GamePreview.exe** run on `main`.
+2. Under **Artifacts**, download `GamePreview-windows` (you need to be signed in to GitHub with access to the repo).
+3. Extract the zip to a folder.
+4. Run `GamePreview.exe`. When Setup needs administrator rights, press **Restart as administrator** there, or right-click the exe and choose **Run as administrator**.
+
+Artifacts are kept for 30 days; run the workflow again from the Actions tab (**Run workflow**) to get a fresh build.
 
 ## Quick Start
 
 ### Recommended Setup: Native Mode
 
-Native setup requires **Administrator privileges** because it provisions and manages local Windows user accounts. Normal use does not require those privileges.
+Everything is done from the main window; the tray icon is only a shortcut. Setting up, repairing or removing accounts needs **Administrator rights**, because it creates local Windows users. Normal use does not.
 
-1. Launch Game Preview.
-
-2. Add your game in Settings > Game (see [Adding a game](#adding-a-game)).
-
-3. Open the tray icon and run native setup.
-
-4. Use the `Native Accounts` menu or the Accounts panel for daily use.
-
-5. For each configured instance, the first action adapts automatically:
-
-- `Launch` when neither `steam.exe` nor the game's exe is running for that native user.
-- `Restart` when the instance is already running.
-
-6. If needed, use `Open Account Chooser` from the tray for a specific native instance to sign that copy of Steam in to its account.
+1. Start Game Preview. With no accounts yet, it opens on the **Setup** panel.
+2. If Setup says it needs administrator rights, press **Restart as administrator**.
+3. Press **Set up accounts...** and choose how many Steam accounts you want to run at once. Each gets its own Windows user (`multibox1`, `multibox2`, ...) and Steam folder.
+4. Open **Accounts** and press **Sign in** on each account to log in to a different Steam account.
+5. Add your games in **Settings > Games** (see [Adding a game](#adding-a-game)).
+6. Back in **Accounts**, pick the game each account plays. Accounts can play different games, for example two idle games at once. An account with no game only starts Steam.
+7. Press the start button on an account, or **Launch all** in Setup. Preview tiles show each account's game window, and click or hotkey switching moves between them.
 
 ### Optional Setup: Sandboxie Mode
 
-If you run clients under Sandboxie Plus, add your game in Settings > Game, then launch Game Preview and let it discover the windows. In that mode, it serves as a preview overlay rather than a managed launcher.
+If you run clients under Sandboxie Plus, add your game in Settings > Games and choose it there. Game Preview then previews that game's windows from any user. In that mode it is a preview overlay rather than a launcher.
 
 ## Adding a game
 
-No game is built in. Until you add one, the app finds no windows and native setup asks you to add a game first.
+No game is built in. Steam accounts come first, and games are added afterwards.
 
-**From the GUI:** open Settings, then the **Game** section. Press **Add game...** and fill in:
+**From the GUI:** open **Settings**, then **Games**. Press **Add game...** and fill in:
 
 - **Steam app id**: the number in the game's store address, `store.steampowered.com/app/<id>`.
 - **Process name**: the exe that owns the game window, as Task Manager shows it (for example `MyGame-Win64-Shipping.exe`).
 - Optional: the exe's path inside the install folder, extra launch arguments, and text the window title must contain.
 
-You can add several games and switch between them in **Active game**.
+Then pick each account's game in **Accounts**, or press **Use this game for all accounts**. **Remove** deletes a saved game; accounts that used it go back to Steam only.
 
-**From `config.json`:**
+**From `config.json`:** games are saved under `games.profiles`, and each account's game is the `game_key` on its entry in `native_mode.instances` (`""` for Steam only).
 
 ```json
 "games": {
@@ -130,24 +126,24 @@ You can add several games and switch between them in **Active game**.
 }
 ```
 
-`window_title_excludes` skips extra windows the game's exe opens, such as a mod loader console.
+`games.active` is the game watched in Sandboxie mode. `window_title_excludes` skips extra windows the game's exe opens, such as a mod loader console.
 
 Notes:
 
-- Native accounts (local Windows users and Steam folders) are not tied to a game. If the new game lives in a different Steam library folder than the last one, run **Native Setup** again as Administrator so each account's `steamapps` link points at that library.
-- New native accounts are named from `native_mode.local_user_prefix` (default `multibox`, giving `multibox1`, `multibox2`, ...). Accounts that already exist keep their names.
+- Accounts are set up before any game, so each account's `steamapps` folder links to one Steam library: Steam's own folder, or the one chosen under **Setup > Steam library**. Games in that library show up in every account. For games in another library folder, either change the Setup library and run **Set up accounts** again, or add that folder inside each account's Steam (Settings > Storage).
+- New native accounts are named from `native_mode.local_user_prefix` (default `multibox`). Accounts that already exist keep their names.
+- Changing an account's game takes effect the next time that account is started.
 - Some games can't be multiboxed this way: games whose anti-cheat blocks multiple clients, games that use their own launcher instead of starting straight from Steam, and games that refuse a second copy on the same PC.
 
 ## Tray Menu
 
-The tray icon is the main control surface. (the GUI covers most of it too)
+The tray icon is a shortcut. Everything in it is also in the main window (Setup and Accounts panels). Double-click the tray icon to open the window.
 
-- `Native Accounts`: per-instance launch or restart, account chooser, kill, entity ID, and overlay label management.
-- `Launch All (Not Running)`: launches all configured native instances that are not already running.
-- `Kill All Instances`: force-kills Steam and the game across all configured native users.
-- `Native Setup...` and `Native Cleanup...`: setup or remove app-managed native artifacts. (Requires running as admin)
+- `Open GUI`, `Open Setup`, `Open Settings`: open the main window.
+- `Native Accounts`: per-account launch or restart, account chooser, kill, and overlay label.
+- `Tools`: set up, repair or remove accounts, open the config file or log folder.
 
-To exit, right-click the tray icon and choose `Quit`.
+To exit, right-click the tray icon and choose `Quit`, or use the exit button in the main window.
 
 ## Configuration
 
@@ -218,20 +214,20 @@ Example:
 }
 ```
 
-These labels can also be changed directly from the tray menu.
+These labels can also be changed in Accounts (right-click an account, then Edit) or from the tray menu.
 
 ## Troubleshooting
 
 - No windows found: check that a game is selected in Settings > Game and that its process name matches the exe Task Manager shows for the game window.
 - Blank or black thumbnails: DWM thumbnails can fail in some fullscreen or overlay-heavy configurations. Borderless or windowed mode is usually more reliable.
 - Native restart still leaves stale profile folders: check `%LOCALAPPDATA%\GamePreview\game_preview.log` for profile-unload wait warnings.
-- Native launch fails with `[WinError 1327] Account restrictions are preventing this user from signing in`: run `Native Repair...` from the tray tools menu as Administrator. Repair resets app-managed `multibox1`, `multibox2`, ... passwords, marks them as non-expiring, and updates encrypted config. This usually means the local Windows password policy expired the managed account passwords.
+- Native launch fails with `[WinError 1327] Account restrictions are preventing this user from signing in`: press **Repair accounts...** in Setup (as administrator). Repair resets app-managed `multibox1`, `multibox2`, ... passwords, marks them as non-expiring, and updates encrypted config. This usually means the local Windows password policy expired the managed account passwords.
 - Tray shows `Restart` instead of `Launch`: Game Preview detected `steam.exe` or the game's exe already running for that native account.
 - Migrating from older builds: if you previously had a `config.json` next to the executable, move it to `%LOCALAPPDATA%\GamePreview\config.json`.
 
 ## Uninstall
 
-If you want to remove the native setup cleanly, use the tray's native cleanup action before deleting the app files.
+If you want to remove the native setup cleanly, press **Remove all accounts...** in Setup (as administrator) before deleting the app files.
 
 After cleanup, also check `C:\Users` for leftover native user profile folders such as `multibox1`, `multibox2`, or suffixed folders like `multibox1.PCNAME`. Windows sometimes keeps those behind even after account cleanup, so they may need to be deleted manually.
 
@@ -261,10 +257,11 @@ pip install -e .
 
 PyInstaller is used for packaged Windows builds.
 
-Example:
+The `Build GamePreview.exe` GitHub Actions workflow (`.github/workflows/build-exe.yml`) builds it on every push to `main` and every pull request. To build locally with the same options:
 
 ```powershell
-pyinstaller.exe .\GamePreview.spec --noconfirm
+pip install "pyinstaller>=6,<7"
+pyinstaller game_preview/__main__.py --name GamePreview --windowed --noconfirm --icon game_preview/assets/icon.ico --add-data "game_preview/assets;assets" --add-data "pyproject.toml;."
 ```
 
 The packaged output is written to `dist\GamePreview\`.

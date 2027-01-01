@@ -10,7 +10,8 @@ from typing import List
 
 import psutil
 
-from game_preview.game_profile import GameProfile, GameProfileError, get_active_profile, require_active_profile, watched_process_names
+from game_preview import config
+from game_preview.game_profile import GameProfile, all_game_process_names, profile_for_key, watched_process_names
 
 from .process_launcher import ProcessLaunchError, ProcessLauncher
 from .state_manager import NativeInstance, NativeModeStateManager
@@ -73,21 +74,15 @@ class NativeProcessController:
     ) -> None:
         self._state = state or NativeModeStateManager()
         self._launcher = launcher or ProcessLauncher()
-        # When no profile is pinned, read the active one from config on each use so
-        # switching games in the GUI takes effect without restarting.
+        # A pinned profile (tests, callers) wins. Otherwise each account's own game is
+        # read from config on each use, so picking a game in the GUI applies at once.
         self._profile = profile
 
-    @property
-    def profile(self) -> GameProfile | None:
-        return self._profile or get_active_profile()
-
-    def _require_profile(self) -> GameProfile:
+    def profile_for(self, instance: NativeInstance) -> GameProfile | None:
+        """The game this account launches and watches, or None for Steam only."""
         if self._profile is not None:
             return self._profile
-        try:
-            return require_active_profile()
-        except GameProfileError as e:
-            raise NativeProcessControlError(str(e)) from e
+        return profile_for_key(config.load_config(), getattr(instance, "game_key", ""))
 
     def _resolve_instance(self, instance_ref: str) -> NativeInstance:
         instance = self._state.get_instance(instance_ref)
@@ -114,7 +109,7 @@ class NativeProcessController:
     def is_instance_running(self, instance_ref: str) -> bool:
         instance = self._resolve_instance(instance_ref)
         target_user = instance.local_username.strip().lower()
-        names = watched_process_names(self.profile)
+        names = watched_process_names(self.profile_for(instance))
 
         for proc in psutil.process_iter(["name", "username"]):
             try:
@@ -138,7 +133,7 @@ class NativeProcessController:
         """
         instance = self._resolve_instance(instance_ref)
         target_user = instance.local_username.strip().lower()
-        target_names = watched_process_names(self.profile)
+        target_names = watched_process_names(self.profile_for(instance))
         
         # Find all matching processes
         processes_to_kill: List[psutil.Process] = []
@@ -194,7 +189,9 @@ class NativeProcessController:
             return 0
         
         target_users = {inst.local_username.strip().lower() for inst in instances}
-        target_names = watched_process_names(self.profile)
+        target_names = {"steam.exe"} | all_game_process_names(config.load_config())
+        for inst in instances:
+            target_names |= watched_process_names(self.profile_for(inst))
         
         # Find all matching processes across all native instance users
         processes_to_kill: List[psutil.Process] = []
@@ -307,7 +304,11 @@ class NativeProcessController:
             except ProcessLaunchError as e:
                 raise self._friendly_launch_error(instance, e) from e
         else:
-            args = f"-master_ipc_name_override {override} -silent {self._require_profile().applaunch_args()}"
+            profile = self.profile_for(instance)
+            # With no game picked, only Steam is started for the account.
+            args = f"-master_ipc_name_override {override} -silent"
+            if profile is not None:
+                args = f"{args} {profile.applaunch_args()}"
             try:
                 steam_pid = self._launcher.launch_silent(
                     username=instance.local_username,

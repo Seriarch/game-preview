@@ -33,7 +33,6 @@ class NativeInstance:
     password_encrypted: str = ""
     password_decryption_key: str = "DPAPI"
     steam_account_name: str = ""
-    entity_id: str = ""
     overlay_nickname: str = ""
     instance_root: str = ""
     steam_exe_path: str = ""
@@ -42,6 +41,8 @@ class NativeInstance:
     tile_position_x: int = 0
     tile_position_y: int = 0
     status: str = "provisioning"
+    # Key of the game profile this account launches and previews; "" means Steam only.
+    game_key: str = ""
 
 
 class NativeModeStateManager:
@@ -127,7 +128,6 @@ class NativeModeStateManager:
         local_username: str,
         plain_password: str | None = None,
         steam_account_name: str | None = None,
-        entity_id: str | None = None,
         overlay_nickname: str | None = None,
         local_user_sid: str | None = None,
         instance_root: str | None = None,
@@ -137,6 +137,7 @@ class NativeModeStateManager:
         tile_position_x: int | None = None,
         tile_position_y: int | None = None,
         status: str | None = "ready",
+        game_key: str | None = None,
     ) -> NativeInstance:
         cfg = self.load_config()
         native = cfg["native_mode"]
@@ -158,7 +159,6 @@ class NativeModeStateManager:
             password_encrypted=password_encrypted,
             password_decryption_key="DPAPI",
             steam_account_name=existing.get("steam_account_name", "") if steam_account_name is None else steam_account_name,
-            entity_id=existing.get("entity_id", "") if entity_id is None else entity_id,
             overlay_nickname=existing.get("overlay_nickname", "") if overlay_nickname is None else overlay_nickname,
             instance_root=existing.get("instance_root", "") if instance_root is None else instance_root,
             steam_exe_path=existing.get("steam_exe_path", "") if steam_exe_path is None else steam_exe_path,
@@ -167,6 +167,7 @@ class NativeModeStateManager:
             tile_position_x=int(existing.get("tile_position_x", 0)) if tile_position_x is None else int(tile_position_x),
             tile_position_y=int(existing.get("tile_position_y", 0)) if tile_position_y is None else int(tile_position_y),
             status=existing.get("status", "provisioning") if status is None else status,
+            game_key=str(existing.get("game_key", "") or "") if game_key is None else game_key,
         )
 
         data = asdict(instance)

@@ -82,28 +82,25 @@ class NativeStateManagerTests(unittest.TestCase):
         self.assertTrue(removed)
         self.assertIsNone(missing)
 
-    def test_upsert_allows_clearing_overlay_and_entity(self) -> None:
+    def test_upsert_allows_clearing_overlay(self) -> None:
         manager = NativeModeStateManager()
         with patch("game_preview.native.state_manager.protect_text", return_value="ENC"):
             manager.upsert_instance(
                 instance_id="steam4",
                 local_username="multibox4",
                 plain_password="pw",
-                entity_id="entity-123",
                 overlay_nickname="Main",
             )
 
         manager.upsert_instance(
             instance_id="steam4",
             local_username="multibox4",
-            entity_id="",
             overlay_nickname="",
             status=None,
         )
 
         updated = manager.get_instance("steam4")
         self.assertIsNotNone(updated)
-        self.assertEqual(updated.entity_id, "")
         self.assertEqual(updated.overlay_nickname, "")
 
     def test_upsert_preserves_metadata_when_none(self) -> None:
@@ -113,22 +110,36 @@ class NativeStateManagerTests(unittest.TestCase):
                 instance_id="steam5",
                 local_username="multibox5",
                 plain_password="pw",
-                entity_id="entity-abc",
                 overlay_nickname="Alt",
             )
 
         manager.upsert_instance(
             instance_id="steam5",
             local_username="multibox5",
-            entity_id=None,
             overlay_nickname=None,
             status=None,
         )
 
         updated = manager.get_instance("steam5")
         self.assertIsNotNone(updated)
-        self.assertEqual(updated.entity_id, "entity-abc")
         self.assertEqual(updated.overlay_nickname, "Alt")
+
+    def test_old_config_with_entity_id_still_loads(self) -> None:
+        manager = NativeModeStateManager()
+        cfg = manager.load_config()
+        cfg["native_mode"]["instances"] = [
+            {"instance_id": "steam8", "local_username": "multibox8", "entity_id": "123", "overlay_nickname": "Old"}
+        ]
+        manager.save_config(cfg)
+
+        loaded = manager.get_instance("steam8")
+        self.assertIsNotNone(loaded)
+        self.assertEqual(loaded.overlay_nickname, "Old")
+
+        # The next save drops the old field instead of failing on it.
+        manager.upsert_instance(instance_id="steam8", local_username="multibox8", status=None)
+        row = manager.load_config()["native_mode"]["instances"][0]
+        self.assertNotIn("entity_id", row)
 
     def test_upsert_persists_tile_position(self) -> None:
         manager = NativeModeStateManager()

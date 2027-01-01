@@ -6,7 +6,7 @@ import psutil
 from game_preview.win32.window_discovery import enumerate_windows
 from game_preview.ui.tile import LivePreviewTile
 from game_preview.config import (
-    get_game_process_name,
+    get_watched_game_process_names,
     REFRESH_INTERVAL_MS,
     get_current_mode,
     get_hide_active_window_overlay,
@@ -87,7 +87,7 @@ class OverlayManager:
         except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
             return False
 
-        return active_name == get_game_process_name().lower()
+        return active_name in get_watched_game_process_names()
 
     def _close_all_overlays(self):
         for hwnd in list(self.overlays.keys()):
@@ -175,7 +175,6 @@ class OverlayManager:
             local_username=instance.local_username,
             plain_password=None,
             steam_account_name=instance.steam_account_name,
-            entity_id=instance.entity_id,
             overlay_nickname=instance.overlay_nickname,
             local_user_sid=instance.local_user_sid,
             instance_root=instance.instance_root,
