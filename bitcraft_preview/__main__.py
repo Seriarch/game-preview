@@ -190,8 +190,8 @@ def main():
                 "Controller Detected",
                 (
                     "A controller is currently connected.\n\n"
-                    "Known issue: BitCraft will crash when another instance is already running "
-                    "and a controller is connected."
+                    "Known issue: some games (for example BitCraft) crash when another instance "
+                    "is already running and a controller is connected."
 
                 ),
             )
@@ -428,7 +428,7 @@ def main():
         confirm = QMessageBox.warning(
             None,
             "Confirm Kill All",
-            f"Force-kill all Steam and BitCraft processes for all native instances?\n\nThis will immediately terminate:\n{instance_list}",
+            f"Force-kill all Steam and game processes for all native instances?\n\nThis will immediately terminate:\n{instance_list}",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -590,7 +590,7 @@ def main():
             "Confirm Native Cleanup",
             (
                 "This will delete:\n"
-                "- App-managed local Windows users (bitcraft1, bitcraft2, ...)\n"
+                "- App-managed local Windows users (for example multibox1, multibox2, ...)\n"
                 "- App-managed Steam instance folders under configured steam_instance_root\n\n"
                 "Use this only when you want to fully revert Native Mode. Continue?"
             ),
@@ -629,7 +629,7 @@ def main():
             "Confirm Native Repair",
             (
                 "This will reset passwords for app-managed local Windows users "
-                "(bitcraft1, bitcraft2, ...), mark them as non-expiring, and update encrypted config.\n\n"
+                "(for example multibox1, multibox2, ...), mark them as non-expiring, and update encrypted config.\n\n"
                 "Continue?"
             ),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,

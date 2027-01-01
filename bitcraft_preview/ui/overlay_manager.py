@@ -6,7 +6,7 @@ import psutil
 from bitcraft_preview.win32.window_discovery import enumerate_windows
 from bitcraft_preview.ui.tile import LivePreviewTile
 from bitcraft_preview.config import (
-    PROCESS_NAME,
+    get_game_process_name,
     REFRESH_INTERVAL_MS,
     get_current_mode,
     get_hide_active_window_overlay,
@@ -87,7 +87,7 @@ class OverlayManager:
         except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
             return False
 
-        return active_name == PROCESS_NAME.lower()
+        return active_name == get_game_process_name().lower()
 
     def _close_all_overlays(self):
         for hwnd in list(self.overlays.keys()):

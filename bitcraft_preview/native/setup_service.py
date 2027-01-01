@@ -11,7 +11,9 @@ from datetime import datetime, timezone
 
 from .local_user_manager import LocalUserManager
 from .state_manager import NativeModeStateManager, ReconcileSummary
-from .steam_locator import find_bitcraft_install, get_primary_steam_path
+from bitcraft_preview.game_profile import GameProfile, get_active_profile
+
+from .steam_locator import find_game_install, get_primary_steam_path
 
 
 class NativeSetupError(RuntimeError):
@@ -44,7 +46,7 @@ def setup_disclaimer_text() -> str:
     return (
         "Native Mode setup will create or manage local Windows user accounts and per-instance Steam folders.\n"
         "Administrator rights are REQUIRED for this operation.\n"
-        "BitCraft Preview includes a built-in cleanup/revert operation to remove app-managed users and folders."
+        "The app includes a built-in cleanup/revert operation to remove app-managed users and folders."
     )
 
 
@@ -59,17 +61,25 @@ class NativeSetupService:
         self,
         state: NativeModeStateManager | None = None,
         user_manager: LocalUserManager | None = None,
+        profile: GameProfile | None = None,
     ) -> None:
         self._state = state or NativeModeStateManager()
         self._users = user_manager or LocalUserManager()
+        self._profile = profile
 
     @staticmethod
     def _instance_id(index: int) -> str:
         return f"steam{index}"
 
     @staticmethod
-    def _local_username(index: int) -> str:
-        return f"bitcraft{index}"
+    def _sanitize_user_prefix(prefix: str) -> str:
+        # Windows local user names: max 20 chars, no special characters. Leave room for the index.
+        cleaned = re.sub(r"[^A-Za-z0-9_-]", "", str(prefix or "")).lower()[:16]
+        return cleaned or "multibox"
+
+    @classmethod
+    def _local_username(cls, index: int, prefix: str = "multibox") -> str:
+        return f"{cls._sanitize_user_prefix(prefix)}{index}"
 
     @staticmethod
     def _instance_root(base_root: str, index: int) -> str:
@@ -144,8 +154,11 @@ class NativeSetupService:
         base_root = os.path.normpath(str(native_cfg.get("steam_instance_root", r"C:\BitcraftPreview\SteamInstances")))
         os.makedirs(base_root, exist_ok=True)
 
+        user_prefix = str(native_cfg.get("local_user_prefix", "multibox") or "multibox")
+        profile = self._profile or get_active_profile()
+
         steam_root = get_primary_steam_path()
-        install = find_bitcraft_install(steam_root)
+        install = find_game_install(steam_root, profile)
         steam_exe_source = os.path.join(steam_root, "steam.exe")
         if not os.path.isfile(steam_exe_source):
             raise NativeSetupError(f"steam.exe not found at expected path: {steam_exe_source}")
@@ -158,7 +171,7 @@ class NativeSetupService:
 
         for idx in range(1, configured_count + 1):
             instance_id = self._instance_id(idx)
-            username = self._local_username(idx)
+            username = self._local_username(idx, user_prefix)
             instance_root = self._instance_root(base_root, idx)
             steam_exe_path = os.path.join(instance_root, "steam.exe")
             steamapps_link_path = os.path.join(instance_root, "steamapps")
@@ -166,6 +179,10 @@ class NativeSetupService:
             existing = self._state.get_instance(instance_id)
             if existing is None:
                 existing = self._state.get_instance_by_username(username)
+            elif existing.local_username:
+                # Keep the Windows account an instance already uses (e.g. bitcraft1 from an
+                # upstream install) instead of creating a new one when the prefix changes.
+                username = existing.local_username
 
             known_password = ""
             if existing is not None:

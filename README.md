@@ -1,4 +1,7 @@
-# BitCraft Preview
+# BitCraft Preview (any-game edition)
+
+> This is a modified copy of [BitCraft Preview](https://github.com/KaiEKum/bitcraft-preview) by KaiEKum, used under its MIT license (see `LICENSE`).
+> The change in this copy: the game is no longer hard-coded. You pick a **game profile** (Steam app id, process name, window filters), so the same multibox setup works for any Steam game, not only BitCraft. See [Using another game](#using-another-game).
 
 <img src="preview.gif" alt="Preview" width="50%" loop="infinite" />
 
@@ -86,6 +89,43 @@ Native setup requires **Administrator privileges** because it provisions and man
 ### Optional Setup: Sandboxie Mode
 
 If you are still running clients under Sandboxie Plus, just launch BitCraft Preview and let it discover the windows. In that mode, it serves as a preview overlay rather than a managed launcher.
+
+## Using another game
+
+The active game comes from a game profile in `config.json`. BitCraft is built in and stays the default, so nothing changes until you pick another game.
+
+**From the GUI:** open Settings, then the **Game** section. Pick a game in **Active game**, or press **Add game...** and fill in:
+
+- **Steam app id**: the number in the game's store address, `store.steampowered.com/app/<id>`.
+- **Process name**: the exe that owns the game window, as Task Manager shows it (for example `MyGame-Win64-Shipping.exe`).
+- Optional: the exe's path inside the install folder, extra launch arguments, and text the window title must contain.
+
+**From `config.json`:**
+
+```json
+"games": {
+    "active": "my-game",
+    "profiles": {
+        "bitcraft": { "...": "built in" },
+        "my-game": {
+            "name": "My Game",
+            "steam_app_id": "123456",
+            "process_name": "MyGame.exe",
+            "install_dir_names": ["My Game"],
+            "exe_relative_path": "",
+            "launch_args": "",
+            "window_title_contains": "",
+            "window_title_excludes": []
+        }
+    }
+}
+```
+
+Notes:
+
+- Native accounts (local Windows users and Steam folders) are not tied to a game. If the new game lives in a different Steam library folder than the last one, run **Native Setup** again as Administrator so each account's `steamapps` link points at that library.
+- New native accounts are named from `native_mode.local_user_prefix` (default `multibox`, giving `multibox1`, `multibox2`, ...). Accounts that already exist, such as `bitcraft1` from an upstream install, keep their names.
+- Some games can't be multiboxed this way: games whose anti-cheat bans or blocks multiple clients, games that use their own launcher instead of starting straight from Steam, and games that refuse a second copy on the same PC (often with a named mutex). Check each game's rules on multiboxing before you use it.
 
 ## Tray Menu
 

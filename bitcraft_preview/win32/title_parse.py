@@ -4,8 +4,9 @@ import logging
 
 logger = logging.getLogger("bitcraft_preview")
 
-# `[#] [SandboxName] BitCraft [#]`
-TITLE_PATTERN = re.compile(r"\[[#\d]+\]\s+\[(.*?)\]\s+BitCraft\s+\[?[#\d]*\]?")
+# Sandboxie Plus decorates titles as `[#] [SandboxName] <Game Title> [#]`.
+# Match only the decoration so it works for any game's window title.
+TITLE_PATTERN = re.compile(r"\[[#\d]+\]\s+\[(.*?)\]\s+\S")
 
 def parse_sandbox_name(title: str) -> str | None:
     match = TITLE_PATTERN.search(title)
@@ -30,10 +31,6 @@ def _get_native_instance_label(pid: int) -> str | None:
         if not username:
             return None
         
-        # Only check for native instances if username matches pattern (bitcraft1, bitcraft2, etc.)
-        if not username.startswith("bitcraft"):
-            return None
-        
         # Lazy import to avoid circular dependencies
         from bitcraft_preview.config import load_config
         
@@ -55,8 +52,8 @@ def _get_native_instance_label(pid: int) -> str | None:
                     return instance_id
                 return username  # Ultimate fallback
         
-        # If we have a bitcraftN user but no matching config, show username
-        return username
+        # Not one of our managed accounts.
+        return None
     except Exception as e:
         logger.debug(f"Error getting native instance label for PID {pid}: {e}")
         return None
