@@ -143,3 +143,168 @@ def find_game_install(steam_root: str, profile: GameProfile) -> SteamInstallInfo
 
     raise SteamLocatorError(f"{profile.name} app id {app_id} was not found in any Steam library.")
 
+
+
+# ---- Installed games -------------------------------------------------------
+
+# Steam content that isn't a game a player would pick.
+_NON_GAME_APP_IDS = {
+    "228980",  # Steamworks Common Redistributables
+    "1070560",  # Steam Linux Runtime
+    "1391110",  # Steam Linux Runtime - Soldier
+    "1628350",  # Steam Linux Runtime - Sniper
+    "250820",  # SteamVR
+}
+_NON_GAME_NAME_WORDS = ("redistributable", "dedicated server", "steamvr", "proton ", "steam linux runtime", "sdk")
+
+# Exe names that are never the game window itself.
+_NON_GAME_EXE_WORDS = (
+    "unins",
+    "setup",
+    "install",
+    "redist",
+    "vcredist",
+    "dxsetup",
+    "crash",
+    "report",
+    "easyanticheat",
+    "battleye",
+    "beservice",
+    "launcherhelper",
+    "cefprocess",
+    "helper",
+    "updater",
+    "dotnet",
+    "directx",
+    "ue4prereq",
+    "prereq",
+)
+
+
+@dataclass
+class InstalledGame:
+    app_id: str
+    name: str
+    install_dir: str  # absolute path of the game's folder
+
+    @property
+    def folder_name(self) -> str:
+        return os.path.basename(os.path.normpath(self.install_dir))
+
+
+def _read_text(path: str) -> str:
+    try:
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _vdf_value(text: str, key: str) -> str:
+    match = re.search(rf'"{re.escape(key)}"\s+"([^"]*)"', text, re.IGNORECASE)
+    if not match:
+        return ""
+    return match.group(1).replace(r"\\", "\\").strip()
+
+
+def steam_library_paths(steam_root: str) -> list[str]:
+    """Every Steam library folder, Steam's own folder first, without duplicates."""
+    steam_root = os.path.normpath(steam_root)
+    paths = [steam_root]
+    for vdf in (
+        os.path.join(steam_root, "steamapps", "libraryfolders.vdf"),
+        os.path.join(steam_root, "config", "libraryfolders.vdf"),
+    ):
+        paths.extend(_extract_library_paths(_read_text(vdf)))
+    seen: set[str] = set()
+    result: list[str] = []
+    for path in paths:
+        key = os.path.normcase(os.path.normpath(path))
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(os.path.normpath(path))
+    return result
+
+
+def is_probably_not_a_game(app_id: str, name: str) -> bool:
+    lowered = (name or "").lower()
+    return app_id in _NON_GAME_APP_IDS or any(word in lowered for word in _NON_GAME_NAME_WORDS)
+
+
+def list_installed_games(steam_root: str, library_paths: list[str] | None = None) -> list[InstalledGame]:
+    """Games installed in any Steam library, read from the appmanifest files, sorted by name."""
+    games: dict[str, InstalledGame] = {}
+    for library in library_paths if library_paths is not None else steam_library_paths(steam_root):
+        steamapps = os.path.join(library, "steamapps")
+        try:
+            entries = os.listdir(steamapps)
+        except OSError:
+            continue
+        for entry in entries:
+            if not (entry.lower().startswith("appmanifest_") and entry.lower().endswith(".acf")):
+                continue
+            text = _read_text(os.path.join(steamapps, entry))
+            app_id = _vdf_value(text, "appid")
+            name = _vdf_value(text, "name")
+            install_dir = _vdf_value(text, "installdir")
+            if not app_id.isdigit() or not install_dir or app_id in games:
+                continue
+            if is_probably_not_a_game(app_id, name):
+                continue
+            games[app_id] = InstalledGame(
+                app_id=app_id,
+                name=name or install_dir,
+                install_dir=os.path.join(library, "steamapps", "common", install_dir),
+            )
+    return sorted(games.values(), key=lambda game: game.name.lower())
+
+
+def _normalize(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (text or "").lower())
+
+
+def find_game_exe_candidates(game: InstalledGame, max_depth: int = 4, limit: int = 8) -> list[str]:
+    """Likely game exes in the install folder, best guess first, as paths relative to it.
+
+    Unreal games start a small launcher exe and run the real game as
+    ``*-Win64-Shipping.exe``; that one owns the game window, so it ranks first.
+    """
+    root = os.path.normpath(game.install_dir)
+    if not os.path.isdir(root):
+        return []
+    wanted = {_normalize(game.name), _normalize(game.folder_name)}
+    scored: list[tuple[int, int, str]] = []
+    base_depth = root.count(os.sep)
+    for current, dirs, files in os.walk(root):
+        depth = current.count(os.sep) - base_depth
+        if depth >= max_depth:
+            dirs[:] = []
+        # Don't wander into engine prerequisites or redistributable folders.
+        dirs[:] = [d for d in dirs if not any(word in d.lower() for word in ("redist", "prereq", "_commonredist", "directx"))]
+        for file_name in files:
+            lowered = file_name.lower()
+            if not lowered.endswith(".exe"):
+                continue
+            stem = lowered[:-4]
+            if any(word in stem for word in _NON_GAME_EXE_WORDS):
+                continue
+            path = os.path.join(current, file_name)
+            try:
+                size = os.path.getsize(path)
+            except OSError:
+                size = 0
+            score = 0
+            if stem.endswith("-shipping"):
+                score += 50
+            norm = _normalize(stem.replace("-win64-shipping", "").replace("-shipping", ""))
+            if norm and norm in wanted:
+                score += 40
+            elif norm and any(norm in w or w in norm for w in wanted if w):
+                score += 20
+            if "launcher" in stem:
+                score -= 15
+            score -= depth * 2
+            scored.append((score, size, os.path.relpath(path, root)))
+    scored.sort(key=lambda item: (-item[0], -item[1], item[2].lower()))
+    return [rel for _score, _size, rel in scored[:limit]]

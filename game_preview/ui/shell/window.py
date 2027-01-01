@@ -20,7 +20,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from game_preview.update_checker import GITHUB_RELEASES_PAGE
+from game_preview import updater
+from game_preview.update_checker import releases_page
 
 from game_preview.assets import get_asset_path
 from game_preview import config
@@ -32,6 +33,7 @@ class MainShellWindow(QMainWindow):
     SIDEBAR_EXPANDED_WIDTH = 188
     SIDEBAR_COLLAPSED_WIDTH = 46
     hidden_to_tray = Signal()
+    update_requested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -80,11 +82,17 @@ class MainShellWindow(QMainWindow):
         self._update_banner_label = QLabel()
         self._update_banner_label.setObjectName("UpdateBannerLabel")
 
+        self._update_banner_install_btn = QPushButton("Update now")
+        self._update_banner_install_btn.setObjectName("UpdateBannerViewBtn")
+        self._update_banner_install_btn.setFixedHeight(26)
+        self._update_banner_install_btn.setVisible(updater.can_self_update())
+        self._update_banner_install_btn.clicked.connect(self.update_requested.emit)
+
         self._update_banner_view_btn = QPushButton("View Release")
         self._update_banner_view_btn.setObjectName("UpdateBannerViewBtn")
         self._update_banner_view_btn.setFixedHeight(26)
         self._update_banner_view_btn.clicked.connect(
-            lambda: QDesktopServices.openUrl(QUrl(GITHUB_RELEASES_PAGE))
+            lambda: QDesktopServices.openUrl(QUrl(releases_page()))
         )
 
         self._update_banner_dismiss_btn = QPushButton("✕")
@@ -94,6 +102,7 @@ class MainShellWindow(QMainWindow):
         self._update_banner_dismiss_btn.clicked.connect(self.update_banner.hide)
 
         banner_layout.addWidget(self._update_banner_label, 1)
+        banner_layout.addWidget(self._update_banner_install_btn)
         banner_layout.addWidget(self._update_banner_view_btn)
         banner_layout.addWidget(self._update_banner_dismiss_btn)
 

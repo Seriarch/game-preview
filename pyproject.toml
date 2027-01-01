@@ -4,7 +4,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "game_preview"
-version = "0.4.4"
+version = "0.5.0"
 description = "A multibox tool for any Steam game"
 dependencies = [
     "PySide6",

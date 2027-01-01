@@ -188,11 +188,12 @@ def main():
 
     from PySide6.QtCore import QTimer, QUrl
     from PySide6.QtGui import QAction, QDesktopServices, QIcon
-    from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon
+    from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QProgressDialog, QSystemTrayIcon
 
     from game_preview.ui.main_shell import MainShellWindow, build_dark_stylesheet
     from game_preview.ui.overlay_manager import OverlayManager
-    from game_preview.update_checker import GITHUB_RELEASES_PAGE, UpdateChecker
+    from game_preview import updater
+    from game_preview.update_checker import UpdateChecker, UpdateInstaller, releases_page
 
     logger = init_logging()
     logger.info("Starting Game Preview application v%s", get_app_version())
@@ -684,7 +685,7 @@ def main():
 
     _update_tray_action = QAction("", tray_menu)
     _update_tray_action.setVisible(False)
-    _update_tray_action.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(GITHUB_RELEASES_PAGE)))
+    _update_tray_action.triggered.connect(lambda: _install_update())
     tray_menu.addAction(_update_tray_action)
 
     open_gui_action = QAction("Open GUI", app)
@@ -745,6 +746,118 @@ def main():
         _shell.settings_panel.live_setting_changed.connect(lambda _key: _manager.schedule_live_settings_refresh())
     _shell.accounts_panel.accounts_changed.connect(_manager.schedule_live_settings_refresh)
 
+
+    _update_checker: UpdateChecker | None = None
+    _update_installer: UpdateInstaller | None = None
+    _pending_release: dict | None = None
+
+    def _on_update_available(current: str, latest: str, release: object) -> None:
+        nonlocal _pending_release
+        _pending_release = release if isinstance(release, dict) else None
+        _shell.show_update_banner(current, latest)
+        _update_tray_action.setText("Update available")
+        _update_tray_action.setToolTip(f"Update available: {current} -> {latest}")
+        _update_tray_action.setVisible(True)
+        if updater.can_self_update():
+            _shell.setup_panel.set_update_status(
+                f"Version {latest} is available (you have {current}).", update_ready=_pending_release is not None
+            )
+        else:
+            _shell.setup_panel.set_update_status(
+                f"Version {latest} is available (you have {current}). Running from the code, so update with git pull."
+            )
+
+    def _start_update_check(manual: bool = False) -> None:
+        nonlocal _update_checker
+        if _update_checker is not None:
+            try:
+                if _update_checker.isRunning():
+                    return
+            except RuntimeError:
+                _update_checker = None
+
+        _update_checker = UpdateChecker()
+        _update_checker.update_available.connect(_on_update_available)
+        if manual:
+            _shell.setup_panel.set_update_status("Checking for updates...")
+            _update_checker.up_to_date.connect(
+                lambda current: _shell.setup_panel.set_update_status(f"You have the newest version ({current}).")
+            )
+            _update_checker.check_failed.connect(lambda reason: _shell.setup_panel.set_update_status(reason))
+        checker_ref = _update_checker
+
+        def _on_checker_finished() -> None:
+            nonlocal _update_checker
+            if _update_checker is checker_ref:
+                _update_checker = None
+            checker_ref.deleteLater()
+
+        _update_checker.finished.connect(_on_checker_finished)
+        _update_checker.start()
+
+    def _install_update() -> None:
+        nonlocal _update_installer
+        release = _pending_release
+        if release is None:
+            _start_update_check(manual=True)
+            return
+        latest = str(release.get("tag_name", "")).lstrip("Vv")
+        if not updater.can_self_update():
+            QDesktopServices.openUrl(QUrl(releases_page()))
+            return
+        choice = QMessageBox.question(
+            None,
+            "Install update",
+            f"Download Game Preview {latest} and restart with it?\n\n"
+            "Running games and Steam accounts keep running. Your settings and accounts are kept.",
+        )
+        if choice != QMessageBox.StandardButton.Yes:
+            return
+
+        progress_dialog = QProgressDialog("Downloading the update...", "Cancel", 0, 100)
+        progress_dialog.setWindowTitle("Game Preview update")
+        progress_dialog.setMinimumDuration(0)
+        progress_dialog.setAutoClose(False)
+        installer = UpdateInstaller(release)
+        _update_installer = installer
+        cancelled = {"value": False}
+
+        def _on_progress(done: int, total: int) -> None:
+            if total > 0:
+                progress_dialog.setValue(min(99, int(done * 100 / total)))
+
+        def _on_ready(folder: str) -> None:
+            progress_dialog.close()
+            if cancelled["value"]:
+                return
+            try:
+                updater.start_update(folder)
+            except Exception as e:
+                logger.exception("Could not start the update helper")
+                QMessageBox.critical(None, "Update failed", str(e))
+                return
+            logger.info("Update %s downloaded; restarting to install it", latest)
+            _shell.mark_app_quitting()
+            app.quit()
+
+        def _on_failed(reason: str) -> None:
+            progress_dialog.close()
+            logger.error("Update failed: %s", reason)
+            _shell.setup_panel.set_update_status(reason, update_ready=True)
+            QMessageBox.critical(None, "Update failed", reason)
+
+        def _on_cancel() -> None:
+            cancelled["value"] = True
+
+        installer.progress.connect(_on_progress)
+        installer.ready.connect(_on_ready)
+        installer.failed.connect(_on_failed)
+        progress_dialog.canceled.connect(_on_cancel)
+        installer.finished.connect(installer.deleteLater)
+        installer.start()
+
+    _shell.update_requested.connect(_install_update)
+
     # Everything the tray menu does is also in the main window's Setup panel.
     _shell.setup_panel.bind_actions(
         {
@@ -756,38 +869,10 @@ def main():
             "open_config": _open_config_from_tray,
             "open_log": _open_log_from_tray,
             "relaunch_admin": _relaunch_as_admin,
+            "check_updates": lambda: _start_update_check(manual=True),
+            "install_update": _install_update,
         }
     )
-
-    _update_checker: UpdateChecker | None = None
-
-    def _on_update_available(current: str, latest: str) -> None:
-        _shell.show_update_banner(current, latest)
-        _update_tray_action.setText("Update available")
-        _update_tray_action.setToolTip(f"Update available: {current} -> {latest}")
-        _update_tray_action.setVisible(True)
-
-    def _start_update_check() -> None:
-        nonlocal _update_checker
-        if _update_checker is not None:
-            try:
-                if _update_checker.isRunning():
-                    return
-            except RuntimeError:
-                _update_checker = None
-
-        _update_checker = UpdateChecker()
-        _update_checker.update_available.connect(_on_update_available)
-        checker_ref = _update_checker
-
-        def _on_checker_finished() -> None:
-            nonlocal _update_checker
-            if _update_checker is checker_ref:
-                _update_checker = None
-            checker_ref.deleteLater()
-
-        _update_checker.finished.connect(_on_checker_finished)
-        _update_checker.start()
 
     _update_check_timer = QTimer(app)
     _update_check_timer.setInterval(30 * 60 * 1000)

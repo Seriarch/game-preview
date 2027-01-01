@@ -77,5 +77,38 @@ class GuiSmokeTests(unittest.TestCase):
         self.assertEqual(panel._row_widgets["steam1"].game_combo.currentData(), "idle")
 
 
+    def test_account_rows_have_no_sign_in_button(self) -> None:
+        from PySide6.QtWidgets import QPushButton
+
+        from game_preview.ui.shell.panels import AccountsPanel
+
+        panel = AccountsPanel()
+        texts = [b.text() for b in panel._row_widgets["steam1"].findChildren(QPushButton)]
+        self.assertNotIn("Sign in", texts)
+
+    def test_add_game_dialog_fills_in_a_picked_installed_game(self) -> None:
+        import tempfile as _tempfile
+
+        from game_preview.native.steam_locator import InstalledGame
+        from game_preview.ui.shell.add_game_dialog import AddGameDialog
+
+        with _tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "Alpha Quest")
+            os.makedirs(root)
+            with open(os.path.join(root, "AlphaQuest.exe"), "wb") as f:
+                f.write(b"x")
+            games = [InstalledGame("1234", "Alpha Quest", root), InstalledGame("1", "Idle Game", tmp)]
+            dialog = AddGameDialog(installed_games=games)
+            # Idle Game (app id 1) is already saved, so only Alpha Quest is offered.
+            self.assertEqual(dialog.games_list.count(), 1)
+            dialog.games_list.setCurrentRow(0)
+            self.assertEqual(dialog.app_id_edit.text(), "1234")
+            self.assertEqual(dialog.exe_combo.currentText(), "AlphaQuest.exe")
+            dialog._on_accept()
+            self.assertIsNotNone(dialog.profile)
+            self.assertEqual(dialog.profile.steam_app_id, "1234")
+            self.assertEqual(dialog.profile.process_name, "AlphaQuest.exe")
+
+
 if __name__ == "__main__":
     unittest.main()

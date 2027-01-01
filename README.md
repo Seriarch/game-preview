@@ -85,10 +85,10 @@ Everything is done from the main window; the tray icon is only a shortcut. Setti
 1. Start Game Preview. With no accounts yet, it opens on the **Setup** panel.
 2. If Setup says it needs administrator rights, press **Restart as administrator**.
 3. Press **Set up accounts...** and choose how many Steam accounts you want to run at once. Each gets its own Windows user (`multibox1`, `multibox2`, ...) and Steam folder.
-4. Open **Accounts** and press **Sign in** on each account to log in to a different Steam account.
-5. Add your games in **Settings > Games** (see [Adding a game](#adding-a-game)).
-6. Back in **Accounts**, pick the game each account plays. Accounts can play different games, for example two idle games at once. An account with no game only starts Steam.
-7. Press the start button on an account, or **Launch all** in Setup. Preview tiles show each account's game window, and click or hotkey switching moves between them.
+4. Add your games in **Settings > Games** by picking them from the games installed in Steam (see [Adding a game](#adding-a-game)).
+5. In **Accounts**, pick the game each account plays. Accounts can play different games, for example two idle games at once. An account with no game only starts Steam.
+6. Press the start button on an account, or **Launch all** in Setup. The first time, Steam asks each account to sign in to its own Steam account. To switch an account to another Steam login later, right-click it and choose **Open Steam account chooser**.
+7. Preview tiles show each account's game window, and click or hotkey switching moves between them.
 
 ### Optional Setup: Sandboxie Mode
 
@@ -98,11 +98,7 @@ If you run clients under Sandboxie Plus, add your game in Settings > Games and c
 
 No game is built in. Steam accounts come first, and games are added afterwards.
 
-**From the GUI:** open **Settings**, then **Games**. Press **Add game...** and fill in:
-
-- **Steam app id**: the number in the game's store address, `store.steampowered.com/app/<id>`.
-- **Process name**: the exe that owns the game window, as Task Manager shows it (for example `MyGame-Win64-Shipping.exe`).
-- Optional: the exe's path inside the install folder, extra launch arguments, and text the window title must contain.
+**From the GUI:** open **Settings**, then **Games**, and press **Add game...**. The dialog lists the games installed in Steam, across all your Steam library folders. Pick one and Game Preview fills in its Steam app id and finds the program that opens the game window (for Unreal games, the `*-Win64-Shipping.exe`). If the previews stay empty, choose another program from the list or press **Browse...**. **More options** lets you type the Steam app id yourself, add launch arguments, or require text in the window title.
 
 Then pick each account's game in **Accounts**, or press **Use this game for all accounts**. **Remove** deletes a saved game; accounts that used it go back to Steam only.
 
@@ -134,6 +130,14 @@ Notes:
 - New native accounts are named from `native_mode.local_user_prefix` (default `multibox`). Accounts that already exist keep their names.
 - Changing an account's game takes effect the next time that account is started.
 - Some games can't be multiboxed this way: games whose anti-cheat blocks multiple clients, games that use their own launcher instead of starting straight from Steam, and games that refuse a second copy on the same PC.
+
+## Updates
+
+Packaged builds update themselves from this repository's GitHub Releases. Game Preview checks at start and every 30 minutes; when a newer release exists, a banner offers **Update now**, and **Setup > Updates** has **Check for updates** and **Install update**. The update downloads `GamePreview-windows.zip` from the release, checks its published SHA-256 checksum, waits for Game Preview to close, copies the new files over the old ones and starts the new version. Settings and accounts live in `%LOCALAPPDATA%\GamePreview`, so they are kept.
+
+To publish a release: bump `version` in `pyproject.toml`, merge, then push a matching tag (for example `git tag v0.5.0` and `git push origin v0.5.0`). The **Release GamePreview.exe** workflow builds it and creates the release.
+
+The app can only see releases of a public repository. `SystemSettings.update_repo` in `config.json` sets which `owner/repo` it checks.
 
 ## Tray Menu
 
