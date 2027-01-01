@@ -16,6 +16,8 @@ on any platform.
 from __future__ import annotations
 
 import copy
+import ntpath
+import os
 import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -119,6 +121,50 @@ def profile_from_dict(key: str, data: dict[str, Any]) -> GameProfile:
         window_title_contains=str(data.get("window_title_contains", "") or "").strip(),
         window_title_excludes=_as_str_tuple(data.get("window_title_excludes")),
     )
+
+
+def profile_data_from_pick(
+    *,
+    name: str,
+    app_id: str,
+    exe_path: str,
+    install_dir: str = "",
+    launch_args: str = "",
+    window_title_contains: str = "",
+) -> dict[str, Any]:
+    """Build a profile from a game picked in the installed-games list.
+
+    ``exe_path`` may be relative to the install folder (as the exe finder gives
+    it) or absolute (as a file browser gives it). The profile keeps the exe's
+    file name as the process to watch, and its path inside the install folder
+    when it has one, so the right exe is found even in a nested folder.
+    """
+    exe_path = (exe_path or "").strip().strip('"')
+    install_dir = (install_dir or "").strip()
+    relative = ""
+    if exe_path:
+        if os.path.isabs(exe_path) or ntpath.isabs(exe_path):
+            if install_dir:
+                try:
+                    candidate = os.path.relpath(exe_path, install_dir)
+                except ValueError:
+                    candidate = ""
+                if candidate and not candidate.startswith(".."):
+                    relative = candidate
+        else:
+            relative = exe_path
+    process_name = ntpath.basename(exe_path.replace("/", "\\")) if exe_path else ""
+    folder = ntpath.basename(os.path.normpath(install_dir).replace("/", "\\")) if install_dir else ""
+    return {
+        "name": (name or "").strip() or folder or process_name,
+        "steam_app_id": str(app_id or "").strip(),
+        "process_name": process_name,
+        "install_dir_names": [folder] if folder else [],
+        "exe_relative_path": relative.replace("\\", "/") if relative and relative != process_name else "",
+        "launch_args": (launch_args or "").strip(),
+        "window_title_contains": (window_title_contains or "").strip(),
+        "window_title_excludes": [],
+    }
 
 
 def make_profile_key(name: str, existing: set[str] | None = None) -> str:

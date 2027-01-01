@@ -29,6 +29,7 @@ from game_preview.assets import get_asset_path
 from game_preview import game_profile
 from game_preview.native.process_control import NativeProcessController
 from game_preview.native.state_manager import NativeModeStateManager
+from game_preview.ui.shell.add_game_dialog import AddGameDialog
 from game_preview.ui.shell.accounts import (
     AccountRowState,
     AccountRowWidget,
@@ -38,61 +39,6 @@ from game_preview.ui.shell.accounts import (
     resolve_bulk_launch_targets,
 )
 from game_preview.ui.shell.widgets import CollapsibleSection, DirectInputSlider, HotkeyCaptureButton, TilePreviewWidget
-
-
-class AddGameDialog(QDialog):
-    """Small form for adding a Steam game profile."""
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setWindowTitle("Add game")
-        form = QFormLayout(self)
-
-        self.name_edit = QLineEdit(self)
-        self.name_edit.setPlaceholderText("Display name, e.g. My Game")
-        self.app_id_edit = QLineEdit(self)
-        self.app_id_edit.setPlaceholderText("Number from the store URL: store.steampowered.com/app/<id>")
-        self.process_edit = QLineEdit(self)
-        self.process_edit.setPlaceholderText("Game window's process, e.g. MyGame.exe")
-        self.exe_path_edit = QLineEdit(self)
-        self.exe_path_edit.setPlaceholderText("Optional, e.g. Binaries/Win64/MyGame.exe")
-        self.args_edit = QLineEdit(self)
-        self.args_edit.setPlaceholderText("Optional extra launch arguments")
-        self.title_edit = QLineEdit(self)
-        self.title_edit.setPlaceholderText("Optional text the game window title must contain")
-
-        form.addRow("Name", self.name_edit)
-        form.addRow("Steam app id", self.app_id_edit)
-        form.addRow("Process name", self.process_edit)
-        form.addRow("Exe path in install folder", self.exe_path_edit)
-        form.addRow("Launch arguments", self.args_edit)
-        form.addRow("Window title contains", self.title_edit)
-
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, self)
-        buttons.accepted.connect(self._on_accept)
-        buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
-        self.profile: game_profile.GameProfile | None = None
-
-    def _on_accept(self) -> None:
-        name = self.name_edit.text().strip()
-        existing = {p.key for p in game_profile.list_profiles(config.load_config())}
-        data = {
-            "name": name,
-            "steam_app_id": self.app_id_edit.text().strip(),
-            "process_name": self.process_edit.text().strip(),
-            "install_dir_names": [],
-            "exe_relative_path": self.exe_path_edit.text().strip(),
-            "launch_args": self.args_edit.text().strip(),
-            "window_title_contains": self.title_edit.text().strip(),
-            "window_title_excludes": [],
-        }
-        try:
-            self.profile = game_profile.profile_from_dict(game_profile.make_profile_key(name, existing), data)
-        except game_profile.GameProfileError as e:
-            QMessageBox.warning(self, "Add game", str(e))
-            return
-        self.accept()
 
 
 class SettingsPanel(QWidget):

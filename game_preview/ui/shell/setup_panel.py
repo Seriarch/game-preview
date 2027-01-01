@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from game_preview import config
+from game_preview.version import get_app_version
 from game_preview.native.setup_service import is_admin
 from game_preview.native.state_manager import NativeModeStateManager
 from game_preview.ui.shell.widgets import CollapsibleSection
@@ -34,6 +35,8 @@ SETUP_ACTIONS = (
     "open_config",
     "open_log",
     "relaunch_admin",
+    "check_updates",
+    "install_update",
 )
 
 
@@ -59,6 +62,7 @@ class SetupPanel(QWidget):
         super().__init__(parent)
         self._actions: dict[str, Callable[[], None]] = {}
         self._buttons: dict[str, QPushButton] = {}
+        self._update_ready = False
         self._build_ui()
         self.refresh()
 
@@ -101,7 +105,7 @@ class SetupPanel(QWidget):
         title = QLabel("Setup")
         title.setObjectName("SectionTitle")
         root.addWidget(title)
-        root.addWidget(self._muted("Set up your Steam accounts first, sign each one in, then pick the games they play."))
+        root.addWidget(self._muted("Set up your Steam accounts first, then pick the games they play."))
 
         # Step 1: Steam accounts
         accounts_content = QWidget(self)
@@ -152,9 +156,9 @@ class SetupPanel(QWidget):
         next_layout = QVBoxLayout(next_content)
         next_layout.addWidget(
             self._muted(
-                "2. In Accounts, press Sign in on each account and log in to a different Steam account.\n"
-                "3. Add your games in Settings > Games, then pick each account's game in Accounts. "
-                "Accounts can play different games; an account with no game only starts Steam."
+                "2. Add your games in Settings > Games by picking them from the games installed in Steam.\n"
+                "3. Pick each account's game in Accounts and start it. Steam asks each account to sign in "
+                "the first time. Accounts can play different games; an account with no game only starts Steam."
             )
         )
         next_buttons = QHBoxLayout()
@@ -174,6 +178,19 @@ class SetupPanel(QWidget):
         all_layout.addWidget(self._button("kill_all", "Close all accounts...", "Force-close Steam and the games for every account."))
         all_layout.addStretch(1)
 
+        # Updates
+        updates_content = QWidget(self)
+        updates_layout = QVBoxLayout(updates_content)
+        self.update_status = self._muted("")
+        updates_layout.addWidget(self.update_status)
+        update_buttons = QHBoxLayout()
+        update_buttons.addWidget(self._button("check_updates", "Check for updates"))
+        update_buttons.addWidget(
+            self._button("install_update", "Install update", "Download the new version and restart Game Preview with it.")
+        )
+        update_buttons.addStretch(1)
+        updates_layout.addLayout(update_buttons)
+
         # Files
         files_content = QWidget(self)
         files_layout = QHBoxLayout(files_content)
@@ -184,8 +201,16 @@ class SetupPanel(QWidget):
         root.addWidget(CollapsibleSection("1. Steam accounts", accounts_content, collapsed=False, parent=self))
         root.addWidget(CollapsibleSection("Next steps", next_content, collapsed=False, parent=self))
         root.addWidget(CollapsibleSection("All accounts", all_content, collapsed=False, parent=self))
+        root.addWidget(CollapsibleSection("Updates", updates_content, collapsed=False, parent=self))
         root.addWidget(CollapsibleSection("Files", files_content, collapsed=True, parent=self))
         root.addStretch(1)
+
+    def set_update_status(self, text: str, *, update_ready: bool = False) -> None:
+        self.update_status.setText(text)
+        self._update_ready = update_ready
+        install = self._buttons.get("install_update")
+        if install is not None:
+            install.setEnabled(update_ready and "install_update" in self._actions)
 
     def _show_panel(self, panel_id: str) -> None:
         shell = self.window()
@@ -229,6 +254,12 @@ class SetupPanel(QWidget):
 
         native = config.load_config().get("native_mode", {})
         self.library_label.setText(describe_library(str(native.get("steam_library_path", "") or "")))
+
+        if not self.update_status.text():
+            self.update_status.setText(f"You have version {get_app_version()}.")
+        install = self._buttons.get("install_update")
+        if install is not None:
+            install.setEnabled(self._update_ready and "install_update" in self._actions)
 
         has_accounts = bool(instances)
         for name in ("repair", "cleanup", "launch_all", "kill_all"):

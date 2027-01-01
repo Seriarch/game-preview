@@ -38,6 +38,8 @@ DEFAULT_CONFIG = {
         "refresh_interval_ms": 250,          # Needs Restart
         "log_dir_name": "GamePreview",
         "log_file_name": "game_preview.log",
+        # GitHub repo (owner/name) whose Releases the in-app updater installs from.
+        "update_repo": "Seriarch/game-preview",
         "debug": False                        # Needs Restart
     },
     "native_mode": {

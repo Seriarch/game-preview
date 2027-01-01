@@ -169,12 +169,6 @@ class AccountRowWidget(QFrame):
         self.game_combo.currentIndexChanged.connect(self._on_game_combo_changed)
         top.addWidget(self.game_combo, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self.chooser_button = QPushButton("Sign in", self)
-        self.chooser_button.setObjectName("AccountInlineButton")
-        self.chooser_button.setToolTip("Open Steam's account chooser for this account to sign in or switch Steam accounts")
-        self.chooser_button.clicked.connect(lambda: self.chooser_requested.emit(self.instance_id))
-        top.addWidget(self.chooser_button, 0, Qt.AlignmentFlag.AlignVCenter)
-
         self.primary_button = QPushButton(self)
         self.primary_button.setObjectName("AccountActionButton")
         self.primary_button.setFixedSize(30, 30)
@@ -282,7 +276,6 @@ class AccountRowWidget(QFrame):
     def set_actions_enabled(self, enabled: bool) -> None:
         self.primary_button.setEnabled(enabled)
         self.kill_button.setEnabled(enabled)
-        self.chooser_button.setEnabled(enabled)
         self.game_combo.setEnabled(enabled)
         self.save_button.setEnabled(enabled)
         self.cancel_button.setEnabled(enabled)
