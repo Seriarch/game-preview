@@ -68,10 +68,12 @@ It does not provision accounts, manage Steam roots, or act as the primary launch
 
 ## Installation
 
-1. Go to the [Releases](../../releases) page.
-2. Download the latest packaged build.
-3. Extract it.
-4. Run `GamePreview.exe`.
+1. Open the repository's **Actions** tab and pick the latest green **Build GamePreview.exe** run on `main`.
+2. Under **Artifacts**, download `GamePreview-windows` (you need to be signed in to GitHub with access to the repo).
+3. Extract the zip to a folder.
+4. Run `GamePreview.exe`. For Native Setup, right-click it and choose **Run as administrator**.
+
+Artifacts are kept for 30 days; run the workflow again from the Actions tab (**Run workflow**) to get a fresh build.
 
 ## Quick Start
 
@@ -261,10 +263,11 @@ pip install -e .
 
 PyInstaller is used for packaged Windows builds.
 
-Example:
+The `Build GamePreview.exe` GitHub Actions workflow (`.github/workflows/build-exe.yml`) builds it on every push to `main` and every pull request. To build locally with the same options:
 
 ```powershell
-pyinstaller.exe .\GamePreview.spec --noconfirm
+pip install "pyinstaller>=6,<7"
+pyinstaller game_preview/__main__.py --name GamePreview --windowed --noconfirm --icon game_preview/assets/icon.ico --add-data "game_preview/assets;assets" --add-data "pyproject.toml;."
 ```
 
 The packaged output is written to `dist\GamePreview\`.

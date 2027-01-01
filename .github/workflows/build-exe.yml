@@ -1,0 +1,51 @@
+name: Build GamePreview.exe
+
+# Builds the Windows app with PyInstaller and keeps it as a downloadable
+# workflow artifact (Actions run > Artifacts). Nothing is published as a release.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the app and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+          python -m pip install "pyinstaller>=6,<7"
+
+      - name: Build GamePreview.exe
+        run: >
+          pyinstaller game_preview/__main__.py
+          --name GamePreview
+          --windowed
+          --noconfirm
+          --icon game_preview/assets/icon.ico
+          --add-data "game_preview/assets;assets"
+          --add-data "pyproject.toml;."
+
+      - name: Check the build output
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist/GamePreview/GamePreview.exe)) { throw "GamePreview.exe was not built" }
+          if (-not (Test-Path dist/GamePreview/_internal/assets/systemtray.ico)) { throw "assets were not bundled" }
+          Get-ChildItem dist/GamePreview | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GamePreview-windows
+          path: dist/GamePreview/
+          retention-days: 30
