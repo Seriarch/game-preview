@@ -60,6 +60,10 @@ class GuiSmokeTests(unittest.TestCase):
         with patch("game_preview.ui.shell.setup_panel.is_admin", return_value=False):
             panel = SetupPanel()
             panel.bind_actions({name: (lambda n=name: called.append(n)) for name in SETUP_ACTIONS})
+            # Install update stays disabled until a newer release is known.
+            panel._buttons["install_update"].click()
+            self.assertNotIn("install_update", called)
+            panel.set_update_status("Version 9.9.9 is available.", update_ready=True)
             for name in SETUP_ACTIONS:
                 panel._buttons[name].click()
         self.assertEqual(called, list(SETUP_ACTIONS))
